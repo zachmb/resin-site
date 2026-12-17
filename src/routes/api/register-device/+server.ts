@@ -95,29 +95,18 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
     // Map platform to device_type: 'apns' → 'ios'
     const device_type = platform === 'apns' ? 'ios' : platform
 
-    const { error: cleanupError } = await adminClient
-        .from('device_tokens')
-        .update({
-            is_active: false,
-            updated_at: new Date().toISOString()
-        })
-        .eq('token', normalizedToken)
-        .neq('user_id', user.id)
-
-    if (cleanupError) {
-        console.error('[register-device] Token ownership cleanup failed')
-        return json({ error: 'Failed to save device token' }, { status: 500, headers })
-    }
-
     const { data: existing, error: lookupError } = await adminClient
         .from('device_tokens')
-        .select('id')
+        .select('id, user_id, is_active')
         .eq('token', normalizedToken)
         .maybeSingle()
 
     if (lookupError) {
         console.error('[register-device] Token lookup failed')
         return json({ error: 'Failed to save device token' }, { status: 500, headers })
+    }
+    if (existing?.user_id !== user.id && existing?.is_active) {
+        return json({ error: 'Device token is already registered to another account' }, { status: 409, headers })
     }
 
     const payload = {
@@ -131,19 +120,27 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
 
     // 3. Save into device_tokens table by token row so account switching cannot
     // leave a stale owner or collide with unique token indexes.
-    const { error: dbError } = existing
+    const result = existing
         ? await adminClient
             .from('device_tokens')
             .update(payload)
             .eq('id', existing.id)
             .eq('token', normalizedToken)
+            .or(`user_id.eq.${user.id},is_active.eq.false`)
+            .select('id')
+            .maybeSingle()
         : await adminClient
-        .from('device_tokens')
-        .insert(payload)
+            .from('device_tokens')
+            .insert(payload)
+            .select('id')
+            .single()
 
-    if (dbError) {
+    if (result.error) {
         console.error('[register-device] DB error')
         return json({ error: 'Failed to save device token' }, { status: 500, headers })
+    }
+    if (!result.data) {
+        return json({ error: 'Device token is already registered to another account' }, { status: 409, headers })
     }
 
     return json({ status: 'ok' }, { headers })

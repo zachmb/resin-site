@@ -17,11 +17,15 @@
  * build; set these when shipping to the App Store):
  *   APPLE_IAP_BUNDLE_ID        default "comlooplessapp.resin"
  *   APPLE_IAP_APP_APPLE_ID     the app's numeric App Store id — REQUIRED to accept
- *                              Production transactions (omitted → Sandbox only)
+ *                              Production transactions. Configuring it disables
+ *                              Sandbox acceptance by default.
  *   APPLE_IAP_PRODUCT_IDS      comma-separated Pro product ids (default monthly+yearly)
- *   APPLE_IAP_DISABLE_SANDBOX  set to "1" to stop accepting Sandbox/TestFlight txns
+ *   APPLE_IAP_ALLOW_SANDBOX    set to "1" only for TestFlight/sandbox validation;
+ *                              required to accept Sandbox in production deployments
+ *   APPLE_IAP_DISABLE_SANDBOX  legacy override that always disables Sandbox
  */
 import { env } from '$env/dynamic/private';
+import { createHash } from 'crypto';
 import { Environment, SignedDataVerifier } from '@apple/app-store-server-library';
 import { APPLE_ROOT_CERTS } from './apple-root-certs';
 
@@ -40,6 +44,17 @@ export interface ProVerificationResult {
 	expiresDate?: number;
 }
 
+export function appAccountTokenForEmail(email: string): string {
+	const bytes = createHash('sha256')
+		.update(`resin-storekit-account:${email.trim().toLowerCase()}`)
+		.digest()
+		.subarray(0, 16);
+	bytes[6] = (bytes[6] & 0x0f) | 0x50;
+	bytes[8] = (bytes[8] & 0x3f) | 0x80;
+	const hex = bytes.toString('hex');
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function allowedProductIds(): Set<string> {
 	const raw = env.APPLE_IAP_PRODUCT_IDS;
 	const ids = raw
@@ -51,23 +66,29 @@ function allowedProductIds(): Set<string> {
 let cachedVerifiers: SignedDataVerifier[] | undefined;
 
 /**
- * Build the set of verifiers to try. Sandbox is always attempted (TestFlight and
- * sandbox testers) unless explicitly disabled; Production is attempted only when
- * the app's numeric App Store id is configured. A transaction is accepted if ANY
- * verifier validates it, so no env flip is needed to move from TestFlight to the
- * App Store — just add APPLE_IAP_APP_APPLE_ID.
+ * Build the set of verifiers to try. Sandbox is enabled by default only during
+ * local development; production deployments must opt in explicitly for a
+ * deliberate TestFlight window. Production verification is attempted only when
+ * the app's numeric App Store id is configured.
  */
 function getVerifiers(): SignedDataVerifier[] {
 	if (cachedVerifiers !== undefined) return cachedVerifiers;
 
 	const bundleId = (env.APPLE_IAP_BUNDLE_ID ?? DEFAULT_BUNDLE_ID).trim() || DEFAULT_BUNDLE_ID;
 	const appAppleIdRaw = env.APPLE_IAP_APP_APPLE_ID?.trim();
+	const parsedAppAppleId = appAppleIdRaw ? Number(appAppleIdRaw) : undefined;
 	const appAppleId =
-		appAppleIdRaw && Number.isFinite(Number(appAppleIdRaw)) ? Number(appAppleIdRaw) : undefined;
+		typeof parsedAppAppleId === 'number' && Number.isSafeInteger(parsedAppAppleId) && parsedAppAppleId > 0
+			? parsedAppAppleId
+			: undefined;
 
 	const verifiers: SignedDataVerifier[] = [];
+	const isProductionDeployment = env.VERCEL_ENV === 'production' || env.NODE_ENV === 'production';
+	const allowSandbox = env.APPLE_IAP_DISABLE_SANDBOX !== '1' && (
+		env.APPLE_IAP_ALLOW_SANDBOX === '1' || (!isProductionDeployment && appAppleIdRaw === undefined)
+	);
 
-	if (env.APPLE_IAP_DISABLE_SANDBOX !== '1') {
+	if (allowSandbox) {
 		try {
 			verifiers.push(new SignedDataVerifier(APPLE_ROOT_CERTS, false, Environment.SANDBOX, bundleId));
 		} catch {
@@ -100,6 +121,7 @@ export function isStoreKitVerificationAvailable(): boolean {
  */
 export async function verifyProEntitlement(
 	signedTransaction: unknown,
+	expectedAppAccountToken: string,
 	now: number = Date.now()
 ): Promise<ProVerificationResult> {
 	if (
@@ -127,6 +149,12 @@ export async function verifyProEntitlement(
 	if (!payload) {
 		return { verified: false, reason: 'signature_invalid' };
 	}
+	if (
+		typeof payload.appAccountToken !== 'string' ||
+		payload.appAccountToken.toLowerCase() !== expectedAppAccountToken.toLowerCase()
+	) {
+		return { verified: false, reason: 'account_mismatch' };
+	}
 
 	const productId = typeof payload.productId === 'string' ? payload.productId : undefined;
 	if (!productId || !allowedProductIds().has(productId)) {
@@ -135,9 +163,13 @@ export async function verifyProEntitlement(
 	if (typeof payload.revocationDate === 'number') {
 		return { verified: false, reason: 'revoked' };
 	}
-	// Auto-renewable subscriptions carry an expiresDate; if present it must be in
-	// the future. (Non-subscription products omit it — those are accepted.)
-	if (typeof payload.expiresDate === 'number' && payload.expiresDate <= now) {
+	// Every allowed Pro product is an auto-renewable subscription. Missing or
+	// malformed expiry data must fail closed rather than turning a misconfigured
+	// one-time product into permanent Pro access.
+	if (typeof payload.expiresDate !== 'number' || !Number.isFinite(payload.expiresDate)) {
+		return { verified: false, reason: 'missing_expiration' };
+	}
+	if (payload.expiresDate <= now) {
 		return { verified: false, reason: 'expired' };
 	}
 

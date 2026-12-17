@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { adminClient as supabase, getAuthenticatedUserId } from '$lib/server/auth';
+import { adminClient as supabase, getAuthenticatedUserId, userHasProAccess } from '$lib/server/auth';
 import { isPermanentAPNsTokenFailure, sendPushWithResult } from '$lib/services/apns';
 import { readBoundedJsonBody, RequestBodyError } from '$lib/server/requestBody';
 import { browserCorsHeaders, browserCorsOptions } from '$lib/server/browserCors';
@@ -8,6 +8,8 @@ import { browserCorsHeaders, browserCorsOptions } from '$lib/server/browserCors'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_REQUEST_BODY_LENGTH = 4_000;
 const MAX_PUSH_DEVICE_TOKENS = 200;
+const MAX_FOCUS_WINDOW_MS = 8 * 60 * 60 * 1000;
+const MAX_SCHEDULE_AHEAD_MS = 8 * 24 * 60 * 60 * 1000;
 
 function responseHeaders(request: Request): HeadersInit {
     return browserCorsHeaders(request);
@@ -21,6 +23,13 @@ export const POST: RequestHandler = async (event) => {
     try {
         const userId = await getAuthenticatedUserId(event);
         if (!userId) return json({ error: 'Unauthorized' }, { status: 401, headers });
+        if (!(await userHasProAccess(userId))) {
+            return json({
+                error: 'Pro required',
+                code: 'PRO_REQUIRED',
+                message: 'Web and extension focus sessions require Resin Pro. The iPhone app stays free.'
+            }, { status: 402, headers });
+        }
 
         let body: { sessionId?: unknown; groupId?: unknown };
         try {
@@ -72,7 +81,7 @@ export const POST: RequestHandler = async (event) => {
 
         const { data: focusSession, error: sessionError } = await supabase
             .from('blocking_sessions')
-            .select('id, user_id, title, start_time, end_time')
+            .select('id, user_id, title, start_time, end_time, is_active')
             .eq('id', sessionId)
             .in('user_id', userIds)
             .maybeSingle();
@@ -86,9 +95,20 @@ export const POST: RequestHandler = async (event) => {
 
         const parsedStart = new Date(focusSession.start_time);
         const parsedEnd = new Date(focusSession.end_time);
-        if (!Number.isFinite(parsedEnd.getTime()) || !Number.isFinite(parsedStart.getTime()) || parsedEnd <= parsedStart) {
+        const now = Date.now();
+        const startMs = parsedStart.getTime();
+        const endMs = parsedEnd.getTime();
+        if (
+            focusSession.is_active !== true ||
+            !Number.isFinite(endMs) ||
+            !Number.isFinite(startMs) ||
+            endMs <= now ||
+            endMs <= startMs ||
+            endMs - startMs > MAX_FOCUS_WINDOW_MS ||
+            startMs > now + MAX_SCHEDULE_AHEAD_MS
+        ) {
             console.error('[notifications/send-focus-session] Stored session has invalid time window');
-            return json({ error: 'Invalid session time window' }, { status: 500, headers });
+            return json({ error: 'Focus session is not eligible for device sync' }, { status: 409, headers });
         }
 
         const { data: memberSessions, error: memberSessionsError } = groupId

@@ -1,21 +1,15 @@
 import { adminClient } from '$lib/server/auth';
 import { ACHIEVEMENT_DEFINITIONS, type AchievementContext } from '$lib/data/achievements';
+import {
+    dateStringInTimezone,
+    dayBoundsInTimezone,
+    hourInTimezone,
+    weekdayIndexInTimezone
+} from '$lib/server/timezone';
 
 const MAX_RECENT_SESSION_ROWS = 1000;
 const MAX_STREAK_HISTORY_ROWS = 5000;
 const MAX_ACHIEVEMENT_ROWS = 200;
-
-function dateStringInTimeZone(date: Date, timeZone: string): string {
-    // Produces YYYY-MM-DD for the provided timezone.
-    // Using Intl avoids relying on server timezone offsets.
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-    }).format(date);
-    return parts; // en-CA formats as YYYY-MM-DD
-}
 
 export interface RewardOutcome {
     baseStones: number;
@@ -176,30 +170,42 @@ export async function syncStonesFromNotes(
 
     if (error) {
         console.error('[Gamification] Error counting sessions');
-        return 0;
+        throw error;
     }
 
     const totalStones = count || 0;
 
     // Fetch existing stones to avoid overwriting a higher count (e.g. from local iOS notes not yet synced)
-    const { data: profile } = await adminClient
+    const { data: profile, error: profileError } = await adminClient
         .from('profiles')
         .select('total_stones')
         .eq('id', userId)
         .single();
+
+    if (profileError || !profile) {
+        console.error('[Gamification] Error loading stone total');
+        throw profileError ?? new Error('Profile not found');
+    }
 
     if (!force && profile && profile.total_stones > totalStones) {
         console.log('[Gamification] Skipping stone sync; profile total exceeds synced sessions');
         return profile.total_stones;
     }
 
-    await adminClient
+    const { data: updatedProfile, error: updateError } = await adminClient
         .from('profiles')
         .update({
             total_stones: totalStones,
             updated_at: new Date().toISOString()
         })
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id')
+        .maybeSingle();
+
+    if (updateError || !updatedProfile) {
+        console.error('[Gamification] Error updating stone total');
+        throw updateError ?? new Error('Profile not found');
+    }
 
     console.log('[Gamification] Stones synced');
     return totalStones;
@@ -229,7 +235,7 @@ export async function calculateLongestStreakFromHistory(
                 .map((s: any) => {
                     const d = new Date(s.created_at);
                     if (Number.isNaN(d.getTime())) return null;
-                    return dateStringInTimeZone(d, timeZone);
+                    return dateStringInTimezone(d, timeZone);
                 })
                 .filter(Boolean) as string[]
         )
@@ -273,12 +279,12 @@ export async function calculateLongestStreakFromHistory(
  * Log a daily visit and update the usage streak.
  * Safe to call multiple times per day.
  */
-export async function recordDailyActivity(userId: string): Promise<{ currentStreak: number; longestStreak: number; longestStreakAt: string | null }> {
+export async function recordDailyActivity(userId: string, retryCount = 0): Promise<{ currentStreak: number; longestStreak: number; longestStreakAt: string | null }> {
     const now = new Date();
 
     const { data: profile } = await adminClient
         .from('profiles')
-        .select('current_streak, last_active_date, timezone')
+        .select('current_streak, longest_streak, longest_streak_at, last_active_date, timezone')
         .eq('id', userId)
         .single();
 
@@ -288,26 +294,37 @@ export async function recordDailyActivity(userId: string): Promise<{ currentStre
     }
 
     const timeZone = (profile as any)?.timezone || 'UTC';
-    const todayStr = dateStringInTimeZone(now, timeZone);
+    const todayStr = dateStringInTimezone(now, timeZone);
 
     const history = await calculateLongestStreakFromHistory(userId, timeZone);
-    let newLongest = history.longestStreak || 0;
-    let longestStreakAt: string | null = history.longestStreakAt ?? null;
+    const storedLongest = profile.longest_streak || 0;
+    let newLongest = Math.max(storedLongest, history.longestStreak || 0);
+    let longestStreakAt: string | null = history.longestStreak > storedLongest
+        ? history.longestStreakAt
+        : profile.longest_streak_at ?? history.longestStreakAt ?? null;
 
     const lastActive = profile.last_active_date ? new Date(profile.last_active_date) : null;
-    const lastActiveStr = lastActive ? dateStringInTimeZone(lastActive, timeZone) : null;
+    const lastActiveStr = lastActive ? dateStringInTimezone(lastActive, timeZone) : null;
 
     let newStreak = profile.current_streak || 0;
 
     if (lastActiveStr === todayStr) {
-        // Already recorded today: don't change current streak
+        if (newLongest !== storedLongest || longestStreakAt !== profile.longest_streak_at) {
+            const { error } = await adminClient
+                .from('profiles')
+                .update({
+                    longest_streak: newLongest,
+                    longest_streak_at: longestStreakAt,
+                    updated_at: now.toISOString()
+                })
+                .eq('id', userId);
+            if (error) throw error;
+        }
         return { currentStreak: newStreak, longestStreak: newLongest, longestStreakAt };
     }
 
     // Check if yesterday
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    const yesterdayStr = dateStringInTimeZone(yesterday, timeZone);
+    const yesterdayStr = dateStringInTimezone(dayBoundsInTimezone(now, timeZone, -1).start, timeZone);
 
     if (lastActiveStr === yesterdayStr) {
         newStreak += 1;
@@ -320,14 +337,29 @@ export async function recordDailyActivity(userId: string): Promise<{ currentStre
         longestStreakAt = todayStr;
     }
 
-    await adminClient
+    let updateQuery = adminClient
         .from('profiles')
         .update({
             current_streak: newStreak,
+            longest_streak: newLongest,
+            longest_streak_at: longestStreakAt,
             last_active_date: now.toISOString(),
             updated_at: now.toISOString()
         })
         .eq('id', userId);
+
+    updateQuery = profile.last_active_date
+        ? updateQuery.eq('last_active_date', profile.last_active_date)
+        : updateQuery.is('last_active_date', null);
+
+    const { data: updatedProfile, error } = await updateQuery
+        .select('id')
+        .maybeSingle();
+    if (error) throw error;
+    if (!updatedProfile) {
+        if (retryCount < 2) return recordDailyActivity(userId, retryCount + 1);
+        throw new Error('Daily activity changed during update');
+    }
 
     console.log('[Gamification] Activity recorded');
     return { currentStreak: newStreak, longestStreak: newLongest, longestStreakAt: longestStreakAt };
@@ -340,7 +372,7 @@ async function buildAchievementContext(userId: string, sessionCompletedAt: Date)
     // Fetch user profile
     const { data: profile } = await adminClient
         .from('profiles')
-        .select('total_stones, current_streak, forest_health')
+        .select('total_stones, current_streak, forest_health, timezone')
         .eq('id', userId)
         .single();
 
@@ -360,9 +392,10 @@ async function buildAchievementContext(userId: string, sessionCompletedAt: Date)
         .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
         .limit(MAX_RECENT_SESSION_ROWS);
 
+    const timeZone = typeof profile?.timezone === 'string' ? profile.timezone : 'UTC';
     const weekendDays = new Set<number>();
     (recentSessions || []).forEach((s: any) => {
-        const day = new Date(s.created_at).getDay();
+        const day = weekdayIndexInTimezone(new Date(s.created_at), timeZone);
         weekendDays.add(day);
     });
 
@@ -377,7 +410,7 @@ async function buildAchievementContext(userId: string, sessionCompletedAt: Date)
         totalStones: stones,
         unlockedSpeciesCount,
         forestHealth: profile?.forest_health ?? 0,
-        sessionHour: sessionCompletedAt.getHours(),
+        sessionHour: hourInTimezone(sessionCompletedAt, timeZone),
         hasSaturdaySession: weekendDays.has(6),
         hasSundaySession: weekendDays.has(0)
     };
@@ -479,18 +512,25 @@ export async function applySessionReward(
     // profile.total_stones read), which produced inconsistent totals.
     const stonesCount = await syncStonesFromNotes(userId);
     const streakBonus = (newStreak > 1 && newStreak % 5 === 0) ? 5 : 0;
+    const finalStones = stonesCount + streakBonus;
 
-    await adminClient
+    const { data: updatedProfile, error: profileUpdateError } = await adminClient
         .from('profiles')
         .update({
             sessions_completed_streak: newStreak,
             last_session_date: now.toISOString(),
             forest_health: newForestHealth,
-            total_stones: stonesCount + streakBonus,
+            total_stones: finalStones,
             current_streak: currentStreak,
             updated_at: now.toISOString()
         })
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id')
+        .maybeSingle();
+
+    if (profileUpdateError || !updatedProfile) {
+        throw profileUpdateError ?? new Error('Profile not found');
+    }
 
     // Update session with reward info
     const { data: updatedSession, error: sessionUpdateError } = await adminClient
@@ -528,7 +568,7 @@ export async function applySessionReward(
     return {
         bonusBreakdown: engagementBonuses,
         newAchievements,
-        totalStones: stonesCount,
+        totalStones: finalStones,
         forestHealthGain: totalHealthGain,
         celebrationLevel: reward.celebrationLevel,
         message: reward.message
@@ -539,20 +579,22 @@ export async function applySessionReward(
  * Apply forest decay when a session is broken/canceled
  */
 export async function applyForestDecay(userId: string, sessionId: string, stakeAmount: number = 0): Promise<void> {
-    const { data: profile } = await adminClient
+    const { data: profile, error: profileLookupError } = await adminClient
         .from('profiles')
         .select('forest_health, total_stones')
         .eq('id', userId)
         .single();
 
-    if (!profile) return;
+    if (profileLookupError || !profile) {
+        throw profileLookupError ?? new Error('Profile not found');
+    }
 
     // Decay: lose 10-20% of forest health + lose staked stones
     const decayAmount = Math.floor(Math.random() * 10) + 10;
     const newForestHealth = Math.max(0, profile.forest_health - decayAmount);
     const stonesPenalty = Math.min(stakeAmount, Math.floor(stakeAmount * 0.5)); // Lose 50% of stake
 
-    await adminClient
+    const { data: updatedProfile, error: profileUpdateError } = await adminClient
         .from('profiles')
         .update({
             forest_health: newForestHealth,
@@ -560,10 +602,16 @@ export async function applyForestDecay(userId: string, sessionId: string, stakeA
             sessions_completed_streak: 0, // Reset streak on failure
             updated_at: new Date().toISOString()
         })
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id')
+        .maybeSingle();
+
+    if (profileUpdateError || !updatedProfile) {
+        throw profileUpdateError ?? new Error('Profile not found');
+    }
 
     // Log decay event
-    await adminClient
+    const { error: eventInsertError } = await adminClient
         .from('forest_events')
         .insert({
             user_id: userId,
@@ -571,6 +619,8 @@ export async function applyForestDecay(userId: string, sessionId: string, stakeA
             amount: decayAmount,
             related_session_id: sessionId
         });
+
+    if (eventInsertError) throw eventInsertError;
 }
 
 /**

@@ -2,10 +2,12 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { isPermanentAPNsTokenFailure, sendPushWithResult } from '$lib/services/apns';
 import type { APNsPayload } from '$lib/services/apns';
-import { adminClient } from '$lib/server/auth';
+import { adminClient, userHasProAccess } from '$lib/server/auth';
+import { normalizeTimeZone, recurringFocusSessionId, recurringFocusStarts, timeStringInTimeZone } from '$lib/server/recurringFocus';
 
 const MIN_FOCUS_MINUTES = 1;
 const MAX_FOCUS_MINUTES = 480;
+const MAX_FOCUS_SCHEDULE_AHEAD_MS = 14 * 24 * 60 * 60 * 1000;
 const ACTIVE_DEVICE_WINDOW_MS = 10 * 60 * 1000;
 const MAX_TITLE_LENGTH = 120;
 const MAX_FOCUS_PAGE_SESSIONS = 100;
@@ -14,8 +16,20 @@ const MAX_FOCUS_PAGE_FRIENDSHIPS = 200;
 const MAX_FOCUS_PAGE_GROUPS = 100;
 const MAX_FOCUS_PAGE_PUSH_TOKENS = 50;
 const MAX_FOCUS_PAGE_EXPANSIONS = 200;
+const MAX_EXISTING_EXPANSION_SESSIONS = 1000;
 const MAX_DISPLAY_NAME_LENGTH = 80;
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const FOCUS_DAYS = new Map([
+    ['monday', 'Monday'],
+    ['tuesday', 'Tuesday'],
+    ['wednesday', 'Wednesday'],
+    ['thursday', 'Thursday'],
+    ['friday', 'Friday'],
+    ['saturday', 'Saturday'],
+    ['sunday', 'Sunday']
+]);
 
 function sanitizeFocusTitle(value: unknown): string {
     return typeof value === 'string'
@@ -27,6 +41,36 @@ function cleanDisplayName(value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const displayName = value.replace(CONTROL_CHAR_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_DISPLAY_NAME_LENGTH);
     return displayName || null;
+}
+
+function parseFocusDuration(value: FormDataEntryValue | null, fallback: number): number {
+    if (value === null) return fallback;
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) return NaN;
+    const duration = Number(value);
+    return Number.isSafeInteger(duration) ? duration : NaN;
+}
+
+function normalizeFocusDays(value: FormDataEntryValue | null): string | null {
+    if (typeof value !== 'string') return null;
+    const normalized: string[] = [];
+    for (const rawDay of value.split(',')) {
+        const day = FOCUS_DAYS.get(rawDay.trim().toLowerCase());
+        if (!day) return null;
+        if (!normalized.includes(day)) normalized.push(day);
+    }
+    return normalized.length > 0 ? normalized.join(',') : null;
+}
+
+function parseFocusTimeZone(value: FormDataEntryValue | null): string | null {
+    if (typeof value !== 'string') return null;
+    const candidate = value.trim();
+    if (!candidate || candidate.length > 64) return null;
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: candidate }).format();
+        return candidate;
+    } catch {
+        return null;
+    }
 }
 
 function focusActionFailure(action: string, userMessage = 'Something went sideways. Please try again.'): { success: false; error: string } {
@@ -65,33 +109,22 @@ async function sendIOSPushesWithCleanup(
     }
 }
 
-async function sendBlockingSyncPush(
-    userId: string,
-    session?: { id: string; start_time: string; end_time: string } | null
-) {
-    const { data: tokens } = await adminClient
-        .from('device_tokens')
-        .select('token')
-        .eq('user_id', userId)
-        .eq('device_type', 'ios')
-        .eq('is_active', true)
-        .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
-
-    if (!tokens || tokens.length === 0) return;
-
-    await sendIOSPushesWithCleanup(adminClient, userId, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
-        title: 'Focus protection',
-        body: 'Your protection state changed.',
-        pushType: 'background',
-        data: session
-            ? {
-                type: 'focus_session_start',
-                sessionId: session.id,
-                startTime: session.start_time,
-                endTime: session.end_time
-            }
-            : { type: 'sync_blocking' }
-    });
+function validateFocusWindow(startTime: Date, endTime: Date): string | null {
+    const durationMinutes = (endTime.getTime() - startTime.getTime()) / 60_000;
+    if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime())) {
+        return 'Invalid session time';
+    }
+    if (durationMinutes < MIN_FOCUS_MINUTES || durationMinutes > MAX_FOCUS_MINUTES) {
+        return `Duration must be between ${MIN_FOCUS_MINUTES} and ${MAX_FOCUS_MINUTES} minutes`;
+    }
+    const now = Date.now();
+    if (endTime.getTime() <= now) {
+        return 'Focus session has already ended';
+    }
+    if (startTime.getTime() > now + MAX_FOCUS_SCHEDULE_AHEAD_MS) {
+        return 'Focus sessions can only be scheduled within the next 14 days';
+    }
+    return null;
 }
 
 function parseFocusWindow(startIso: string, duration: number): { startTime: Date; endTime: Date } | { error: string } {
@@ -103,6 +136,8 @@ function parseFocusWindow(startIso: string, duration: number): { startTime: Date
         return { error: 'Invalid session start time' };
     }
     const endTime = new Date(startTime.getTime() + duration * 60 * 1000);
+    const validationError = validateFocusWindow(startTime, endTime);
+    if (validationError) return { error: validationError };
     return { startTime, endTime };
 }
 
@@ -119,95 +154,95 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     }
 
     const supabase = await getAuthenticatedSupabase();
+    const hasProAccess = await userHasProAccess(user.id);
 
     // Expand focus automations into blocking sessions for next 7 days
     // This ensures coverage whether user opened the app or not
-    const expandPromise = (async () => {
+    const automationExpansionFailed = hasProAccess ? await (async () => {
         try {
             // Fetch enabled automations
             const { data: automations } = await supabase
                 .from('focus_automations')
-                .select('title, time, duration_minutes, days_of_week')
+                .select('id, title, time, duration_minutes, days_of_week')
                 .eq('user_id', user.id)
                 .eq('enabled', true)
                 .limit(MAX_FOCUS_PAGE_AUTOMATIONS + 1);
 
-            if (!automations || automations.length === 0) return;
+            if (!automations || automations.length === 0) return false;
 
             const now = new Date();
-            const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('timezone')
+                .eq('id', user.id)
+                .maybeSingle();
+            const timeZone = normalizeTimeZone(profile?.timezone);
 
             const sessionsToCreate: any[] = [];
+            const horizon = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
+            const { data: existingSessions, error: existingSessionsError } = await supabase
+                .from('blocking_sessions')
+                .select('title, start_time')
+                .eq('user_id', user.id)
+                .gte('start_time', now.toISOString())
+                .lte('start_time', horizon.toISOString())
+                .limit(MAX_EXISTING_EXPANSION_SESSIONS + 1);
+            if (existingSessionsError) throw existingSessionsError;
+            if ((existingSessions?.length ?? 0) > MAX_EXISTING_EXPANSION_SESSIONS) {
+                throw new Error('Too many sessions to expand safely');
+            }
+            const existingKeys = new Set((existingSessions || []).map((session) =>
+                `${session.title}\u0000${Math.floor(new Date(session.start_time).getTime() / 60000)}`
+            ));
 
             for (const automation of automations) {
-                const [hours, minutes] = automation.time.split(':').map(Number);
-                const dayMap: { [key: string]: number } = {
-                    'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 'Thursday': 4,
-                    'Friday': 5, 'Saturday': 6, 'Sunday': 0
-                };
-
-                const targetDays = automation.days_of_week
-                    .split(',')
-                    .map((day: string) => dayMap[day.trim()])
-                    .filter((d: number) => d !== undefined);
-
-                let currentDate = new Date(now);
-                currentDate.setHours(0, 0, 0, 0);
-
-                while (currentDate <= sevenDaysLater) {
-                    const dayOfWeek = currentDate.getDay();
-
-                    if (targetDays.includes(dayOfWeek)) {
-                        const startTime = new Date(currentDate);
-                        startTime.setHours(hours, minutes, 0, 0);
-
-                        if (startTime > now && sessionsToCreate.length < MAX_FOCUS_PAGE_EXPANSIONS) {
-                            const endTime = new Date(startTime.getTime() + automation.duration_minutes * 60 * 1000);
-
-                            // Check for existing session
-                            const { data: existing } = await supabase
-                                .from('blocking_sessions')
-                                .select('id')
-                                .eq('user_id', user.id)
-                                .eq('title', automation.title)
-                                .gte('start_time', startTime.toISOString())
-                                .lt('start_time', new Date(startTime.getTime() + 60 * 1000).toISOString())
-                                .single();
-
-                            if (!existing) {
-                                sessionsToCreate.push({
-                                    user_id: user.id,
-                                    title: automation.title,
-                                    start_time: startTime.toISOString(),
-                                    end_time: endTime.toISOString(),
-                                    is_active: true,
-                                    device_scheduled: false
-                                });
-                            }
-                        }
-                    }
-
-                    currentDate.setDate(currentDate.getDate() + 1);
+                const durationMinutes = Number(automation.duration_minutes);
+                if (!Number.isInteger(durationMinutes) || durationMinutes < MIN_FOCUS_MINUTES || durationMinutes > MAX_FOCUS_MINUTES) {
+                    continue;
+                }
+                const starts = recurringFocusStarts(
+                    now,
+                    automation.days_of_week,
+                    automation.time,
+                    timeZone,
+                    MAX_FOCUS_PAGE_EXPANSIONS - sessionsToCreate.length
+                );
+                for (const startTime of starts) {
+                    const key = `${automation.title}\u0000${Math.floor(startTime.getTime() / 60000)}`;
+                    if (existingKeys.has(key)) continue;
+                    const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
+                    sessionsToCreate.push({
+                        id: recurringFocusSessionId(automation.id, startTime),
+                        automation_id: automation.id,
+                        user_id: user.id,
+                        title: automation.title,
+                        start_time: startTime.toISOString(),
+                        end_time: endTime.toISOString(),
+                        is_active: true,
+                        device_scheduled: false
+                    });
+                    existingKeys.add(key);
                 }
             }
 
             if (sessionsToCreate.length > 0) {
-                await supabase.from('blocking_sessions').insert(sessionsToCreate);
+                const { error: insertError } = await supabase
+                    .from('blocking_sessions')
+                    .upsert(sessionsToCreate, { onConflict: 'id', ignoreDuplicates: true });
+                if (insertError) throw insertError;
             }
+            return false;
         } catch {
             console.warn('[focus] automation expansion failed');
-            // Don't fail the page load if this fails
+            return true;
         }
-    })();
-
-    // Run expansion in background
-    expandPromise.catch(() => {});
+    })() : false;
 
     // Fetch active sessions (started but not ended)
     const now = new Date().toISOString();
-    const { data: activeSessions } = await supabase
+    const { data: activeSessions, error: activeSessionsError } = await supabase
         .from('blocking_sessions')
-        .select('id, title, start_time, end_time, duration_minutes, is_active, device_scheduled')
+        .select('id, title, start_time, end_time, is_active, device_scheduled')
         .eq('user_id', session.user.id)
         .eq('is_active', true)
         .lte('start_time', now)
@@ -216,9 +251,9 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         .limit(MAX_FOCUS_PAGE_SESSIONS);
 
     // Fetch scheduled sessions (upcoming)
-    const { data: scheduledSessions } = await supabase
+    const { data: scheduledSessions, error: scheduledSessionsError } = await supabase
         .from('blocking_sessions')
-        .select('id, title, start_time, end_time, duration_minutes, is_active, device_scheduled')
+        .select('id, title, start_time, end_time, is_active, device_scheduled')
         .eq('user_id', session.user.id)
         .eq('is_active', true)
         .gt('start_time', now)
@@ -226,7 +261,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         .limit(MAX_FOCUS_PAGE_SESSIONS);
 
     // Fetch automations
-    const { data: automations } = await supabase
+    const { data: automations, error: automationsError } = await supabase
         .from('focus_automations')
         .select('id, title, time, duration_minutes, days_of_week, enabled')
         .eq('user_id', session.user.id)
@@ -234,7 +269,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         .limit(MAX_FOCUS_PAGE_AUTOMATIONS);
 
     // Fetch accepted friends (for invite dropdown)
-    const { data: friendships } = await supabase
+    const { data: friendships, error: friendshipsError } = await supabase
         .from('friendships')
         .select('id, requester_id, addressee_id')
         .or(`requester_id.eq.${session.user.id},addressee_id.eq.${session.user.id}`)
@@ -246,11 +281,13 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     ) || [];
 
     let friends: any[] = [];
+    let friendProfilesError: unknown = null;
     if (friendIds.length > 0) {
-        const { data: friendProfiles } = await supabase
+        const { data: friendProfiles, error } = await supabase
             .from('profiles')
             .select('id, username, full_name')
             .in('id', friendIds.slice(0, MAX_FOCUS_PAGE_FRIENDSHIPS));
+        friendProfilesError = error;
 
         friends = friendProfiles?.map(p => ({
             id: p.id,
@@ -261,7 +298,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     }
 
     // Fetch shared focus sessions
-    const { data: sharedSessions } = await supabase
+    const { data: sharedSessions, error: sharedSessionsError } = await supabase
         .from('shared_focus_sessions')
         .select('id, title, start_time, end_time, status, collaborator_id')
         .or(`initiator_id.eq.${session.user.id},collaborator_id.eq.${session.user.id}`)
@@ -276,7 +313,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         .map((activeSession) => new Date(activeSession.start_time).getTime())
         .filter(Number.isFinite)
         .reduce((latest, startMs) => Math.max(latest, startMs), 0);
-    const extensionConfirmationCutoff = new Date(Math.max(
+    const protectionConfirmationCutoff = new Date(Math.max(
         nowMs - ACTIVE_DEVICE_WINDOW_MS,
         latestActiveSessionStartMs
     )).toISOString();
@@ -286,20 +323,27 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         .eq('user_id', session.user.id)
         .eq('is_active', true)
         .gte('last_used_at', activeDeviceCutoff);
+    const { count: iosDeviceCount, error: iosDeviceCountError } = await supabase
+        .from('device_tokens')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', session.user.id)
+        .eq('device_type', 'ios')
+        .eq('is_active', true)
+        .gte('last_used_at', protectionConfirmationCutoff);
     const { count: extensionDeviceCount, error: extensionDeviceCountError } = await supabase
         .from('device_tokens')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', session.user.id)
         .eq('device_type', 'extension')
         .eq('is_active', true)
-        .gte('last_used_at', extensionConfirmationCutoff);
+        .gte('last_used_at', protectionConfirmationCutoff);
 
-    if (deviceCountError || extensionDeviceCountError) {
+    if (deviceCountError || iosDeviceCountError || extensionDeviceCountError) {
         console.warn('[focus] Device count unavailable');
     }
 
     // Fetch user's focus groups
-    const { data: userGroups } = await supabase
+    const { data: userGroups, error: userGroupsError } = await supabase
         .from('focus_group_members')
         .select(`
             group_id,
@@ -330,8 +374,13 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         friends: friends || [],
         sharedSessions: sharedSessions || [],
         deviceCount: deviceCount || 0,
+        iosDeviceCount: iosDeviceCount || 0,
         extensionDeviceCount: extensionDeviceCount || 0,
-        deviceStatusUnavailable: Boolean(deviceCountError || extensionDeviceCountError),
+        deviceStatusUnavailable: Boolean(deviceCountError || iosDeviceCountError || extensionDeviceCountError),
+        focusDataLoadFailed: Boolean(
+            automationExpansionFailed || activeSessionsError || scheduledSessionsError || automationsError ||
+            friendshipsError || friendProfilesError || sharedSessionsError || userGroupsError
+        ),
         groups: groups || []
     };
 };
@@ -340,13 +389,16 @@ export const actions: Actions = {
     scheduleSession: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
         const user = await getUser();
         if (!user) return { success: false, error: 'Unauthorized' };
+        if (!(await userHasProAccess(user.id))) {
+            return { success: false, error: 'Resin Pro is required to schedule web focus protection.' };
+        }
 
         const supabase = await getAuthenticatedSupabase();
 
         const data = await request.formData();
         const title = sanitizeFocusTitle(data.get('title')?.toString());
         const startIso = data.get('start_iso')?.toString() || '';
-        const duration = parseInt(data.get('duration')?.toString() || '30');
+        const duration = parseFocusDuration(data.get('duration'), 30);
 
         if (!title || !startIso) {
             return { success: false, error: 'Missing required fields' };
@@ -360,6 +412,19 @@ export const actions: Actions = {
         const sessionId = crypto.randomUUID();
 
         try {
+            const { data: tokens, error: tokensError } = await supabase
+                .from('device_tokens')
+                .select('token')
+                .eq('user_id', user.id)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+
+            if (tokensError) throw tokensError;
+            if ((tokens?.length ?? 0) > MAX_FOCUS_PAGE_PUSH_TOKENS) {
+                return { success: false, error: 'Too many registered devices to schedule protection safely.' };
+            }
+
             const { data: insertedSession, error } = await supabase
                 .from('blocking_sessions')
                 .insert({
@@ -377,16 +442,8 @@ export const actions: Actions = {
             if (error) throw error;
 
             // Send silent push notification to iOS devices
-            const { data: tokens } = await supabase
-                .from('device_tokens')
-                .select('token')
-                .eq('user_id', user.id)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
-
             if (tokens && tokens.length > 0) {
-                await sendIOSPushesWithCleanup(supabase, user.id, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+                await sendIOSPushesWithCleanup(supabase, user.id, tokens, {
                         title: 'Focus session',
                         body: 'Your protection window is ready.',
                         pushType: 'background',
@@ -415,8 +472,39 @@ export const actions: Actions = {
         const sessionId = data.get('sessionId')?.toString();
 
         if (!sessionId) return fail(400, { error: 'Missing session ID' });
+        if (!SESSION_ID_RE.test(sessionId)) return fail(400, { error: 'Invalid session ID' });
 
         try {
+            const { data: ownedSession, error: lookupError } = await supabase
+                .from('blocking_sessions')
+                .select('id')
+                .eq('id', sessionId)
+                .eq('user_id', user.id)
+                .maybeSingle();
+
+            if (lookupError) throw lookupError;
+            if (!ownedSession) return fail(404, { error: 'Session not found or insufficient permissions' });
+
+            const { data: tokens, error: tokensError } = await supabase
+                .from('device_tokens')
+                .select('token')
+                .eq('user_id', user.id)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+
+            if (tokensError) throw tokensError;
+            if ((tokens?.length ?? 0) > MAX_FOCUS_PAGE_PUSH_TOKENS) {
+                return fail(413, { error: 'Too many registered devices to cancel protection safely.' });
+            }
+
+            const { error: activeBlockError } = await supabase
+                .from('active_blocks')
+                .delete()
+                .eq('session_id', sessionId)
+                .eq('user_id', user.id);
+            if (activeBlockError) throw activeBlockError;
+
             const { count, error } = await supabase
                 .from('blocking_sessions')
                 .delete({ count: 'exact' })
@@ -427,19 +515,11 @@ export const actions: Actions = {
             if (!count || count === 0) return fail(404, { error: 'Session not found or insufficient permissions' });
 
             // Notify device to sync
-            const { data: tokens } = await supabase
-                .from('device_tokens')
-                .select('token')
-                .eq('user_id', user.id)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
-
             if (tokens && tokens.length > 0) {
-                await sendIOSPushesWithCleanup(supabase, user.id, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+                await sendIOSPushesWithCleanup(supabase, user.id, tokens, {
                         title: 'Focus Session Cancelled',
                         body: 'A scheduled focus session was removed.',
-                        data: { type: 'sync_blocking' }
+                        data: { type: 'sync_blocking', sessionId }
                     });
             }
 
@@ -453,20 +533,32 @@ export const actions: Actions = {
     createAutomation: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
         const user = await getUser();
         if (!user) return { success: false, error: 'Unauthorized' };
+        if (!(await userHasProAccess(user.id))) {
+            return { success: false, error: 'Resin Pro is required to create web focus routines.' };
+        }
 
         const supabase = await getAuthenticatedSupabase();
 
         const data = await request.formData();
         const title = sanitizeFocusTitle(data.get('title')?.toString());
         const time = data.get('time')?.toString() || '';
-        const duration = parseInt(data.get('duration')?.toString() || '25');
-        const daysOfWeek = data.get('daysOfWeek')?.toString() || '';
+        const duration = parseFocusDuration(data.get('duration'), 25);
+        const daysOfWeek = normalizeFocusDays(data.get('daysOfWeek'));
+        const timeZone = parseFocusTimeZone(data.get('timezone'));
 
-        if (!title || !time || !daysOfWeek) {
-            return { success: false, error: 'Missing required fields' };
+        if (!title || !TIME_RE.test(time) || !daysOfWeek || !timeZone || !Number.isInteger(duration) || duration < MIN_FOCUS_MINUTES || duration > MAX_FOCUS_MINUTES) {
+            return { success: false, error: 'Routine details are invalid' };
         }
 
         try {
+            const { data: updatedProfile, error: profileError } = await supabase
+                .from('profiles')
+                .update({ timezone: timeZone, updated_at: new Date().toISOString() })
+                .eq('id', user.id)
+                .select('id')
+                .maybeSingle();
+            if (profileError || !updatedProfile) throw profileError ?? new Error('Profile not found');
+
             const { data: automation, error } = await supabase
                 .from('focus_automations')
                 .insert({
@@ -497,9 +589,70 @@ export const actions: Actions = {
         const data = await request.formData();
         const automationId = data.get('automationId')?.toString();
 
-        if (!automationId) return { success: false, error: 'Missing automation ID' };
+        if (!automationId || !SESSION_ID_RE.test(automationId)) return { success: false, error: 'Invalid automation ID' };
 
         try {
+            const { data: automation, error: lookupError } = await supabase
+                .from('focus_automations')
+                .select('id')
+                .eq('id', automationId)
+                .eq('user_id', user.id)
+                .maybeSingle();
+            if (lookupError) throw lookupError;
+            if (!automation) return { success: false, error: 'Automation not found or insufficient permissions' };
+
+            const now = new Date();
+            const horizon = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
+            const { data: scheduledSessions, error: sessionsError } = await supabase
+                .from('blocking_sessions')
+                .select('id, start_time, automation_id')
+                .eq('user_id', user.id)
+                .gte('start_time', now.toISOString())
+                .lte('start_time', horizon.toISOString())
+                .limit(MAX_EXISTING_EXPANSION_SESSIONS + 1);
+            if (sessionsError) throw sessionsError;
+            if ((scheduledSessions?.length ?? 0) > MAX_EXISTING_EXPANSION_SESSIONS) {
+                return { success: false, error: 'Too many scheduled sessions to remove this routine safely.' };
+            }
+
+            const generatedSessionIds = (scheduledSessions ?? [])
+                .filter((scheduledSession) => {
+                    const start = new Date(scheduledSession.start_time);
+                    return scheduledSession.automation_id === automationId || (
+                        Number.isFinite(start.getTime()) &&
+                        scheduledSession.id === recurringFocusSessionId(automationId, start)
+                    );
+                })
+                .map((scheduledSession) => scheduledSession.id);
+
+            const { data: tokens, error: tokensError } = await supabase
+                .from('device_tokens')
+                .select('token')
+                .eq('user_id', user.id)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+            if (tokensError) throw tokensError;
+            if ((tokens?.length ?? 0) > MAX_FOCUS_PAGE_PUSH_TOKENS) {
+                return { success: false, error: 'Too many registered devices to remove this routine safely.' };
+            }
+
+            if (generatedSessionIds.length > 0) {
+                const { error: activeBlockError } = await supabase
+                    .from('active_blocks')
+                    .delete()
+                    .eq('user_id', user.id)
+                    .in('session_id', generatedSessionIds);
+                if (activeBlockError) throw activeBlockError;
+
+                const { error: sessionsDeleteError } = await supabase
+                    .from('blocking_sessions')
+                    .delete()
+                    .eq('user_id', user.id)
+                    .in('id', generatedSessionIds);
+                if (sessionsDeleteError) throw sessionsDeleteError;
+            }
+
             const { count, error } = await supabase
                 .from('focus_automations')
                 .delete({ count: 'exact' })
@@ -508,6 +661,14 @@ export const actions: Actions = {
 
             if (error) throw error;
             if (!count || count === 0) return { success: false, error: 'Automation not found or insufficient permissions' };
+
+            if (tokens && tokens.length > 0 && generatedSessionIds.length > 0) {
+                await sendIOSPushesWithCleanup(supabase, user.id, tokens, {
+                    title: 'Focus Routine Removed',
+                    body: 'Upcoming protection windows for this routine were removed.',
+                    data: { type: 'sync_blocking' }
+                });
+            }
 
             return { success: true };
         } catch {
@@ -518,6 +679,9 @@ export const actions: Actions = {
     updateSession: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
         const user = await getUser();
         if (!user) return { success: false, error: 'Unauthorized' };
+        if (!(await userHasProAccess(user.id))) {
+            return { success: false, error: 'Resin Pro is required to update web focus protection.' };
+        }
 
         const supabase = await getAuthenticatedSupabase();
 
@@ -525,10 +689,13 @@ export const actions: Actions = {
         const sessionId = data.get('sessionId')?.toString();
         const title = sanitizeFocusTitle(data.get('title')?.toString());
         const startIso = data.get('start_iso')?.toString() || '';
-        const duration = parseInt(data.get('duration')?.toString() || '30');
+        const duration = parseFocusDuration(data.get('duration'), 30);
 
         if (!sessionId || !title || !startIso) {
             return { success: false, error: 'Missing required fields' };
+        }
+        if (!SESSION_ID_RE.test(sessionId)) {
+            return { success: false, error: 'Invalid session ID' };
         }
 
         const focusWindow = parseFocusWindow(startIso, duration);
@@ -538,12 +705,35 @@ export const actions: Actions = {
         const { startTime, endTime } = focusWindow;
 
         try {
+            const { data: previousSession, error: lookupError } = await supabase
+                .from('blocking_sessions')
+                .select('title, start_time, end_time, device_scheduled')
+                .eq('id', sessionId)
+                .eq('user_id', user.id)
+                .single();
+
+            if (lookupError || !previousSession) throw lookupError || new Error('Session not found');
+
+            const { data: tokens, error: tokensError } = await supabase
+                .from('device_tokens')
+                .select('token')
+                .eq('user_id', user.id)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+
+            if (tokensError) throw tokensError;
+            if ((tokens?.length ?? 0) > MAX_FOCUS_PAGE_PUSH_TOKENS) {
+                return { success: false, error: 'Too many registered devices to update protection safely.' };
+            }
+
             const { data: updatedSession, error } = await supabase
                 .from('blocking_sessions')
                 .update({
                     title: title,
                     start_time: startTime.toISOString(),
-                    end_time: endTime.toISOString()
+                    end_time: endTime.toISOString(),
+                    device_scheduled: false
                 })
                 .eq('id', sessionId)
                 .eq('user_id', user.id)
@@ -552,20 +742,36 @@ export const actions: Actions = {
 
             if (error) throw error;
 
-            // Send push notification to device
-            const { data: tokens } = await supabase
-                .from('device_tokens')
-                .select('token')
+            const { error: activeBlockError } = await supabase
+                .from('active_blocks')
+                .update({
+                    server_start_time: startTime.toISOString(),
+                    server_end_time: endTime.toISOString()
+                })
+                .eq('session_id', sessionId)
                 .eq('user_id', user.id)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+                .is('cancelled_by_user_at', null);
 
+            if (activeBlockError) {
+                await supabase
+                    .from('blocking_sessions')
+                    .update({
+                        title: previousSession.title,
+                        start_time: previousSession.start_time,
+                        end_time: previousSession.end_time,
+                        device_scheduled: previousSession.device_scheduled
+                    })
+                    .eq('id', sessionId)
+                    .eq('user_id', user.id);
+                throw activeBlockError;
+            }
+
+            // Send push notification to device
             if (tokens && tokens.length > 0) {
-                await sendIOSPushesWithCleanup(supabase, user.id, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+                await sendIOSPushesWithCleanup(supabase, user.id, tokens, {
                         title: 'Focus Session Updated',
                         body: `Focus protection updated for ${startTime.toLocaleTimeString()}`,
-                        data: { type: 'sync_blocking' }
+                        data: { type: 'sync_blocking', sessionId }
                     });
             }
 
@@ -578,15 +784,19 @@ export const actions: Actions = {
     makeRecurring: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
         const user = await getUser();
         if (!user) return { success: false, error: 'Unauthorized' };
+        if (!(await userHasProAccess(user.id))) {
+            return { success: false, error: 'Resin Pro is required to create web focus routines.' };
+        }
 
         const supabase = await getAuthenticatedSupabase();
 
         const data = await request.formData();
         const sessionId = data.get('sessionId')?.toString();
-        const daysOfWeek = data.get('daysOfWeek')?.toString() || '';
+        const daysOfWeek = normalizeFocusDays(data.get('daysOfWeek'));
+        const timeZone = parseFocusTimeZone(data.get('timezone'));
 
-        if (!sessionId || !daysOfWeek) {
-            return { success: false, error: 'Missing required fields' };
+        if (!sessionId || !SESSION_ID_RE.test(sessionId) || !daysOfWeek || !timeZone) {
+            return { success: false, error: 'Recurring session details are invalid' };
         }
 
         try {
@@ -603,14 +813,36 @@ export const actions: Actions = {
 
             // Extract time from start_time
             const startDate = new Date(blockingSession.start_time);
-            const hours = String(startDate.getHours()).padStart(2, '0');
-            const minutes = String(startDate.getMinutes()).padStart(2, '0');
-            const timeStr = `${hours}:${minutes}`;
+            const timeStr = timeStringInTimeZone(startDate, timeZone);
 
             // Calculate duration in minutes
             const durationMinutes = Math.round(
                 (new Date(blockingSession.end_time).getTime() - new Date(blockingSession.start_time).getTime()) / 60000
             );
+            if (!Number.isInteger(durationMinutes) || durationMinutes < MIN_FOCUS_MINUTES || durationMinutes > MAX_FOCUS_MINUTES) {
+                return { success: false, error: 'Invalid session duration' };
+            }
+
+            const { data: tokens, error: tokensError } = await supabase
+                .from('device_tokens')
+                .select('token')
+                .eq('user_id', user.id)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+
+            if (tokensError) throw tokensError;
+            if ((tokens?.length ?? 0) > MAX_FOCUS_PAGE_PUSH_TOKENS) {
+                return { success: false, error: 'Too many registered devices to create this routine safely.' };
+            }
+
+            const { data: updatedProfile, error: profileError } = await supabase
+                .from('profiles')
+                .update({ timezone: timeZone, updated_at: new Date().toISOString() })
+                .eq('id', user.id)
+                .select('id')
+                .maybeSingle();
+            if (profileError || !updatedProfile) throw profileError ?? new Error('Profile not found');
 
             // Create automation
             const { data: automation, error } = await supabase
@@ -630,33 +862,13 @@ export const actions: Actions = {
 
             // Expand automation into blocking_sessions for next 7 days
             const now = new Date();
-            const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-
-            const dayMap: { [key: string]: number } = {
-                'Monday': 1, 'Tuesday': 2, 'Wednesday': 3, 'Thursday': 4,
-                'Friday': 5, 'Saturday': 6, 'Sunday': 0
-            };
-
-            const targetDays = daysOfWeek
-                .split(',')
-                .map((day: string) => dayMap[day.trim()])
-                .filter((d: number) => d !== undefined);
-
             const sessionsToCreate: any[] = [];
-            let currentDate = new Date(now);
-            currentDate.setHours(0, 0, 0, 0);
-
-            while (currentDate <= sevenDaysLater) {
-                const dayOfWeek = currentDate.getDay();
-
-                if (targetDays.includes(dayOfWeek)) {
-                    const startTime = new Date(currentDate);
-                    const [h, m] = timeStr.split(':').map(Number);
-                    startTime.setHours(h, m, 0, 0);
-
-                    if (startTime > now && sessionsToCreate.length < MAX_FOCUS_PAGE_EXPANSIONS) {
+            const starts = recurringFocusStarts(now, daysOfWeek, timeStr, timeZone, MAX_FOCUS_PAGE_EXPANSIONS);
+            for (const startTime of starts) {
                         const endTime = new Date(startTime.getTime() + durationMinutes * 60 * 1000);
                         sessionsToCreate.push({
+                            id: recurringFocusSessionId(automation.id, startTime),
+                            automation_id: automation.id,
                             user_id: user.id,
                             title: safeTitle,
                             start_time: startTime.toISOString(),
@@ -664,27 +876,25 @@ export const actions: Actions = {
                             is_active: true,
                             device_scheduled: false
                         });
-                    }
-                }
-
-                currentDate.setDate(currentDate.getDate() + 1);
             }
 
             if (sessionsToCreate.length > 0) {
-                await supabase.from('blocking_sessions').insert(sessionsToCreate);
+                const { error: expansionError } = await supabase
+                    .from('blocking_sessions')
+                    .upsert(sessionsToCreate, { onConflict: 'id', ignoreDuplicates: true });
+                if (expansionError) {
+                    await supabase
+                        .from('focus_automations')
+                        .delete()
+                        .eq('id', automation.id)
+                        .eq('user_id', user.id);
+                    throw expansionError;
+                }
             }
 
             // Send push notification to device
-            const { data: tokens } = await supabase
-                .from('device_tokens')
-                .select('token')
-                .eq('user_id', user.id)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
-
             if (tokens && tokens.length > 0) {
-                await sendIOSPushesWithCleanup(supabase, user.id, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+                await sendIOSPushesWithCleanup(supabase, user.id, tokens, {
                         title: 'Focus Routine Created',
                         body: `Focus protection will repeat on ${daysOfWeek.split(',').map(d => d.trim().slice(0, 3)).join(', ')}`,
                         data: { type: 'sync_blocking' }
@@ -700,6 +910,9 @@ export const actions: Actions = {
     inviteFriendToFocus: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
         const user = await getUser();
         if (!user) return { success: false, error: 'Unauthorized' };
+        if (!(await userHasProAccess(user.id))) {
+            return { success: false, error: 'Resin Pro is required to schedule shared focus from the web.' };
+        }
 
         const supabase = await getAuthenticatedSupabase();
 
@@ -707,9 +920,12 @@ export const actions: Actions = {
         const collaboratorId = data.get('collaboratorId')?.toString();
         const title = sanitizeFocusTitle(data.get('title')?.toString());
         const startIso = data.get('start_iso')?.toString() || '';
-        const duration = parseInt(data.get('duration')?.toString() || '30');
+        const duration = parseFocusDuration(data.get('duration'), 30);
 
-        if (!collaboratorId || !title || !startIso) {
+        if (!collaboratorId || !SESSION_ID_RE.test(collaboratorId) || collaboratorId === user.id) {
+            return { success: false, error: 'Invalid collaborator' };
+        }
+        if (!title || !startIso) {
             return { success: false, error: 'Missing required fields' };
         }
 
@@ -733,6 +949,19 @@ export const actions: Actions = {
             }
             const { startTime, endTime } = focusWindow;
 
+            const { data: tokens, error: tokensError } = await adminClient
+                .from('device_tokens')
+                .select('token')
+                .eq('user_id', collaboratorId)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+
+            if (tokensError) throw tokensError;
+            if ((tokens?.length ?? 0) > MAX_FOCUS_PAGE_PUSH_TOKENS) {
+                return { success: false, error: 'Your friend has too many registered devices to send this invite safely.' };
+            }
+
             const { data: sharedSession, error } = await adminClient
                 .from('shared_focus_sessions')
                 .insert({
@@ -749,16 +978,8 @@ export const actions: Actions = {
             if (error) throw error;
 
             // Send push notification to collaborator
-            const { data: tokens } = await adminClient
-                .from('device_tokens')
-                .select('token')
-                .eq('user_id', collaboratorId)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
-
             if (tokens && tokens.length > 0) {
-                await sendIOSPushesWithCleanup(supabase, collaboratorId, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+                await sendIOSPushesWithCleanup(supabase, collaboratorId, tokens, {
                         title: 'Focus Session Invite',
                         body: `A friend invited you to focus at ${startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
                         data: { type: 'focus_invite' }
@@ -774,12 +995,15 @@ export const actions: Actions = {
     acceptSharedFocus: async ({ request, locals: { getUser } }) => {
         const user = await getUser();
         if (!user) return { success: false, error: 'Unauthorized' };
+        if (!(await userHasProAccess(user.id))) {
+            return { success: false, error: 'Resin Pro is required to accept shared focus from the web.' };
+        }
 
         const data = await request.formData();
         const sharedSessionId = data.get('sharedSessionId')?.toString();
 
-        if (!sharedSessionId) {
-            return { success: false, error: 'Missing session ID' };
+        if (!sharedSessionId || !SESSION_ID_RE.test(sharedSessionId)) {
+            return { success: false, error: 'Invalid session ID' };
         }
 
         try {
@@ -796,6 +1020,34 @@ export const actions: Actions = {
 
             if (sharedSession.status !== 'pending') {
                 return { success: false, error: 'This focus invite is no longer pending.' };
+            }
+            if (!(await userHasProAccess(sharedSession.initiator_id))) {
+                return { success: false, error: 'This focus invite is no longer available.' };
+            }
+            const nowIso = new Date().toISOString();
+            const startTime = new Date(sharedSession.start_time);
+            const endTime = new Date(sharedSession.end_time);
+            const focusWindowError = validateFocusWindow(startTime, endTime);
+            if (focusWindowError) {
+                return { success: false, error: focusWindowError };
+            }
+
+            const participantIds = [sharedSession.initiator_id, sharedSession.collaborator_id];
+            const { data: protectionTokens, error: protectionTokensError } = await adminClient
+                .from('device_tokens')
+                .select('token, user_id')
+                .in('user_id', participantIds)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS * participantIds.length + 1);
+
+            if (protectionTokensError) throw protectionTokensError;
+            const tokensByUser = new Map(participantIds.map((participantId) => [
+                participantId,
+                (protectionTokens ?? []).filter((token) => token.user_id === participantId)
+            ]));
+            if (Array.from(tokensByUser.values()).some((tokens) => tokens.length > MAX_FOCUS_PAGE_PUSH_TOKENS)) {
+                return { success: false, error: 'Too many registered devices to accept this focus safely.' };
             }
 
             // Create blocking sessions for both users
@@ -847,6 +1099,7 @@ export const actions: Actions = {
                 .eq('id', sharedSessionId)
                 .eq('collaborator_id', user.id)
                 .eq('status', 'pending')
+                .gt('end_time', nowIso)
                 .select('id')
                 .maybeSingle();
 
@@ -865,20 +1118,15 @@ export const actions: Actions = {
                 ]);
 
                 if (updateError) throw updateError;
-                return { success: false, error: 'This focus invite is no longer pending.' };
+                return { success: false, error: 'This focus invite is no longer pending or has expired.' };
             }
 
             // Send push notification to initiator
-            const { data: initiatorTokens } = await adminClient
-                .from('device_tokens')
-                .select('token')
-                .eq('user_id', sharedSession.initiator_id)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
+            const initiatorTokens = tokensByUser.get(sharedSession.initiator_id) ?? [];
+            const collaboratorTokens = tokensByUser.get(sharedSession.collaborator_id) ?? [];
 
             if (initiatorTokens && initiatorTokens.length > 0) {
-                await sendIOSPushesWithCleanup(adminClient, sharedSession.initiator_id, initiatorTokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+                await sendIOSPushesWithCleanup(adminClient, sharedSession.initiator_id, initiatorTokens, {
                         title: 'Focus Session Accepted',
                         body: `Your friend accepted the focus session at ${new Date(sharedSession.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
                         data: { type: 'focus_accepted' }
@@ -886,8 +1134,28 @@ export const actions: Actions = {
             }
 
             await Promise.all([
-                sendBlockingSyncPush(sharedSession.initiator_id, initiatorSession),
-                sendBlockingSyncPush(sharedSession.collaborator_id, collaboratorSession)
+                sendIOSPushesWithCleanup(adminClient, sharedSession.initiator_id, initiatorTokens, {
+                    title: 'Focus protection',
+                    body: 'Your protection state changed.',
+                    pushType: 'background',
+                    data: {
+                        type: 'focus_session_start',
+                        sessionId: initiatorSession.id,
+                        startTime: initiatorSession.start_time,
+                        endTime: initiatorSession.end_time
+                    }
+                }),
+                sendIOSPushesWithCleanup(adminClient, sharedSession.collaborator_id, collaboratorTokens, {
+                    title: 'Focus protection',
+                    body: 'Your protection state changed.',
+                    pushType: 'background',
+                    data: {
+                        type: 'focus_session_start',
+                        sessionId: collaboratorSession.id,
+                        startTime: collaboratorSession.start_time,
+                        endTime: collaboratorSession.end_time
+                    }
+                })
             ]);
 
             return { success: true };
@@ -903,8 +1171,8 @@ export const actions: Actions = {
         const data = await request.formData();
         const sharedSessionId = data.get('sharedSessionId')?.toString();
 
-        if (!sharedSessionId) {
-            return { success: false, error: 'Missing session ID' };
+        if (!sharedSessionId || !SESSION_ID_RE.test(sharedSessionId)) {
+            return { success: false, error: 'Invalid session ID' };
         }
 
         try {
@@ -918,14 +1186,19 @@ export const actions: Actions = {
                 return { success: false, error: 'Unauthorized' };
             }
 
-            const { error } = await adminClient
+            const { data: declinedSession, error } = await adminClient
                 .from('shared_focus_sessions')
                 .update({ status: 'declined' })
                 .eq('id', sharedSessionId)
                 .eq('collaborator_id', user.id)
-                .eq('status', 'pending');
+                .eq('status', 'pending')
+                .select('id')
+                .maybeSingle();
 
             if (error) throw error;
+            if (!declinedSession) {
+                return { success: false, error: 'This shared focus invite is no longer pending.' };
+            }
 
             return { success: true };
         } catch {
@@ -940,15 +1213,15 @@ export const actions: Actions = {
         const data = await request.formData();
         const sharedSessionId = data.get('sharedSessionId')?.toString();
 
-        if (!sharedSessionId) {
-            return { success: false, error: 'Missing session ID' };
+        if (!sharedSessionId || !SESSION_ID_RE.test(sharedSessionId)) {
+            return { success: false, error: 'Invalid session ID' };
         }
 
         try {
             // Fetch current shared session
             const { data: sharedSession } = await adminClient
                 .from('shared_focus_sessions')
-                .select('id, initiator_id, collaborator_id, status, initiator_completed, collaborator_completed')
+                .select('id, initiator_id, collaborator_id, status, end_time, initiator_completed, collaborator_completed')
                 .eq('id', sharedSessionId)
                 .or(`initiator_id.eq.${user.id},collaborator_id.eq.${user.id}`)
                 .single();
@@ -967,6 +1240,14 @@ export const actions: Actions = {
 
             if (sharedSession.status !== 'scheduled') {
                 return { success: false, error: 'This shared focus is not active anymore.' };
+            }
+
+            const endTime = new Date(sharedSession.end_time);
+            if (!Number.isFinite(endTime.getTime())) {
+                throw new Error('Shared focus has an invalid end time');
+            }
+            if (endTime.getTime() > Date.now()) {
+                return { success: false, error: 'This shared focus can only be completed after it ends.' };
             }
 
             const { data: updatedSession, error: updateError } = await adminClient
@@ -1001,32 +1282,17 @@ export const actions: Actions = {
                 if (statusError) throw statusError;
                 if (!completedCount) return { success: true, bothCompleted: true };
 
-                // Award +5 stones to initiator
-                const { data: initiatorProfile } = await adminClient
-                    .from('profiles')
-                    .select('total_stones')
-                    .eq('id', sharedSession.initiator_id)
-                    .single();
-
-                if (initiatorProfile) {
-                    await adminClient
-                        .from('profiles')
-                        .update({ total_stones: (initiatorProfile.total_stones || 0) + 5 })
-                        .eq('id', sharedSession.initiator_id);
-                }
-
-                // Award +5 stones to collaborator
-                const { data: collaboratorProfile } = await adminClient
-                    .from('profiles')
-                    .select('total_stones')
-                    .eq('id', sharedSession.collaborator_id)
-                    .single();
-
-                if (collaboratorProfile) {
-                    await adminClient
-                        .from('profiles')
-                        .update({ total_stones: (collaboratorProfile.total_stones || 0) + 5 })
-                        .eq('id', sharedSession.collaborator_id);
+                const { error: rewardError } = await adminClient.rpc('increment_profile_stones_server', {
+                    p_user_ids: [sharedSession.initiator_id, sharedSession.collaborator_id],
+                    p_stones_delta: 5
+                });
+                if (rewardError) {
+                    const { error: rollbackError } = await adminClient
+                        .from('shared_focus_sessions')
+                        .update({ status: 'scheduled' })
+                        .eq('id', sharedSessionId)
+                        .eq('status', 'completed');
+                    throw rollbackError || rewardError;
                 }
             }
 
@@ -1043,15 +1309,15 @@ export const actions: Actions = {
         const data = await request.formData();
         const sharedSessionId = data.get('sharedSessionId')?.toString();
 
-        if (!sharedSessionId) {
-            return { success: false, error: 'Missing session ID' };
+        if (!sharedSessionId || !SESSION_ID_RE.test(sharedSessionId)) {
+            return { success: false, error: 'Invalid session ID' };
         }
 
         try {
             // Fetch shared session
             const { data: sharedSession, error: fetchError } = await adminClient
                 .from('shared_focus_sessions')
-                .select('initiator_id, collaborator_id, initiator_blocking_session_id, collaborator_blocking_session_id')
+                .select('initiator_id, collaborator_id, initiator_blocking_session_id, collaborator_blocking_session_id, status')
                 .eq('id', sharedSessionId)
                 .or(`initiator_id.eq.${user.id},collaborator_id.eq.${user.id}`)
                 .single();
@@ -1060,6 +1326,24 @@ export const actions: Actions = {
 
             if (user.id !== sharedSession.initiator_id && user.id !== sharedSession.collaborator_id) {
                 return { success: false, error: 'Unauthorized' };
+            }
+
+            const participantIds = [sharedSession.initiator_id, sharedSession.collaborator_id];
+            const { data: protectionTokens, error: protectionTokensError } = await adminClient
+                .from('device_tokens')
+                .select('token, user_id')
+                .in('user_id', participantIds)
+                .eq('device_type', 'ios')
+                .eq('is_active', true)
+                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS * participantIds.length + 1);
+
+            if (protectionTokensError) throw protectionTokensError;
+            const tokensByUser = new Map(participantIds.map((participantId) => [
+                participantId,
+                (protectionTokens ?? []).filter((token) => token.user_id === participantId)
+            ]));
+            if (Array.from(tokensByUser.values()).some((tokens) => tokens.length > MAX_FOCUS_PAGE_PUSH_TOKENS)) {
+                return { success: false, error: 'Too many registered devices to cancel this focus safely.' };
             }
 
             // Claim cancellation before deleting either participant's blocking session.
@@ -1078,47 +1362,81 @@ export const actions: Actions = {
                 return { success: false, error: 'This shared focus is not active anymore.' };
             }
 
-            // Delete blocking sessions
-            if (sharedSession.initiator_blocking_session_id) {
-                await adminClient
-                    .from('blocking_sessions')
-                    .delete()
-                    .eq('id', sharedSession.initiator_blocking_session_id)
-                    .eq('user_id', sharedSession.initiator_id);
-            }
+            const initiatorBlockingSessionId = typeof sharedSession.initiator_blocking_session_id === 'string'
+                ? sharedSession.initiator_blocking_session_id
+                : null;
+            const collaboratorBlockingSessionId = typeof sharedSession.collaborator_blocking_session_id === 'string'
+                ? sharedSession.collaborator_blocking_session_id
+                : null;
+            const blockingSessionIds = [initiatorBlockingSessionId, collaboratorBlockingSessionId]
+                .filter((sessionId): sessionId is string => Boolean(sessionId));
 
-            if (sharedSession.collaborator_blocking_session_id) {
-                await adminClient
+            if (blockingSessionIds.length > 0) {
+                const { error: cleanupError } = await adminClient
                     .from('blocking_sessions')
                     .delete()
-                    .eq('id', sharedSession.collaborator_blocking_session_id)
-                    .eq('user_id', sharedSession.collaborator_id);
+                    .in('id', blockingSessionIds);
+
+                if (cleanupError) {
+                    const { error: rollbackError } = await adminClient
+                        .from('shared_focus_sessions')
+                        .update({ status: sharedSession.status })
+                        .eq('id', sharedSessionId)
+                        .eq('status', 'canceled');
+                    if (rollbackError) throw rollbackError;
+                    throw cleanupError;
+                }
             }
 
             // Notify other participant
             const otherUserId = user.id === sharedSession.initiator_id
                 ? sharedSession.collaborator_id
                 : sharedSession.initiator_id;
+            const otherUserTokens = tokensByUser.get(otherUserId) ?? [];
+            const otherBlockingSessionId = otherUserId === sharedSession.initiator_id
+                ? initiatorBlockingSessionId
+                : collaboratorBlockingSessionId;
 
-            const { data: tokens } = await adminClient
-                .from('device_tokens')
-                .select('token')
-                .eq('user_id', otherUserId)
-                .eq('device_type', 'ios')
-                .eq('is_active', true)
-                .limit(MAX_FOCUS_PAGE_PUSH_TOKENS + 1);
-
-            if (tokens && tokens.length > 0) {
-                await sendIOSPushesWithCleanup(adminClient, otherUserId, tokens.slice(0, MAX_FOCUS_PAGE_PUSH_TOKENS), {
+            if (otherUserTokens.length > 0) {
+                await sendIOSPushesWithCleanup(adminClient, otherUserId, otherUserTokens, {
                         title: 'Focus Session Canceled',
                         body: 'A shared focus session was canceled.',
-                        data: { type: 'focus_canceled' }
+                        data: {
+                            type: 'focus_canceled',
+                            ...(otherBlockingSessionId ? { sessionId: otherBlockingSessionId } : {})
+                        }
                     });
             }
 
             await Promise.all([
-                sendBlockingSyncPush(sharedSession.initiator_id),
-                sendBlockingSyncPush(sharedSession.collaborator_id)
+                sendIOSPushesWithCleanup(
+                    adminClient,
+                    sharedSession.initiator_id,
+                    tokensByUser.get(sharedSession.initiator_id) ?? [],
+                    {
+                        title: 'Focus protection',
+                        body: 'Your protection state changed.',
+                        pushType: 'background',
+                        data: {
+                            type: 'sync_blocking',
+                            ...(initiatorBlockingSessionId ? { sessionId: initiatorBlockingSessionId } : {})
+                        }
+                    }
+                ),
+                sendIOSPushesWithCleanup(
+                    adminClient,
+                    sharedSession.collaborator_id,
+                    tokensByUser.get(sharedSession.collaborator_id) ?? [],
+                    {
+                        title: 'Focus protection',
+                        body: 'Your protection state changed.',
+                        pushType: 'background',
+                        data: {
+                            type: 'sync_blocking',
+                            ...(collaboratorBlockingSessionId ? { sessionId: collaboratorBlockingSessionId } : {})
+                        }
+                    }
+                )
             ]);
 
             return { success: true };

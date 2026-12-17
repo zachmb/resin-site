@@ -39,6 +39,7 @@
     let inviteDate = $state(new Date().toISOString().split('T')[0]);
     let inviteTime = $state('09:00');
     let inviteDuration = $state(30);
+    let browserTimezone = $state('UTC');
     let recurringSessionId = $state<string | null>(null);
     let recurringDays = $state<Record<string, boolean>>({
         'Mon': false,
@@ -70,6 +71,10 @@
     });
 
     onMount(() => {
+        browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const today = localDateString(new Date());
+        scheduleDate = today;
+        inviteDate = today;
         const recovery = new URLSearchParams(window.location.search).get('recovery');
         recoveryMode = recovery === 'make-smaller' || recovery === 'cooked' ? recovery : null;
         if (recoveryMode) clearRecoveryQuery();
@@ -189,14 +194,15 @@
     };
 
     const hasActiveProtectedSession = $derived(
-        activeSessions.some((session: any) => session.device_scheduled === true)
+        activeSessions.some((session: any) => session.device_scheduled === true) &&
+        (data.iosDeviceCount ?? 0) > 0
     );
     const hasActiveExtensionProtectedSession = $derived(
         activeSessions.length > 0 && (data.extensionDeviceCount ?? 0) > 0
     );
     const hasUpcomingSession = $derived(scheduledSessions.length > 0);
     const pageProtectionStatus = $derived(
-        data.deviceStatusUnavailable
+        data.deviceStatusUnavailable || data.focusDataLoadFailed
             ? 'Recovering'
             : hasActiveProtectedSession || hasActiveExtensionProtectedSession
             ? 'Protected'
@@ -261,6 +267,12 @@
         {#if form?.error}
             <div class="mt-4 max-w-2xl rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
                 {form.error}
+            </div>
+        {/if}
+        {#if data.focusDataLoadFailed}
+            <div class="mt-4 max-w-2xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
+                Some focus data could not be loaded. Existing protection may still be active; retry before changing sessions.
+                <button class="ml-2 font-semibold underline" onclick={() => invalidateAll()}>Retry</button>
             </div>
         {/if}
         <div
@@ -727,7 +739,7 @@
                         {:else}
                             <h3 class="font-bold text-resin-charcoal mb-1">{session.title}</h3>
                             <p class="text-xs text-resin-earth/60 mb-2">
-                                {formatDateTime(session.start_time)} • {session.duration_minutes || Math.round((new Date(session.end_time).getTime() - new Date(session.start_time).getTime()) / 60000)} min
+                                {formatDateTime(session.start_time)} • {Math.round((new Date(session.end_time).getTime() - new Date(session.start_time).getTime()) / 60000)} min
                             </p>
                             <div class="mb-4">
                                 {#if session.device_scheduled === true}
@@ -769,6 +781,7 @@
                                 >
                                     <input type="hidden" name="sessionId" value={session.id} />
                                     <input type="hidden" name="daysOfWeek" value={Object.entries(recurringDays).filter(([_, checked]) => checked).map(([day]) => day).join(',')} />
+                                    <input type="hidden" name="timezone" value={browserTimezone} />
                                     <div>
 	                                        <div class="block text-xs font-bold text-resin-charcoal mb-2">
 	                                            Repeat On
@@ -1161,6 +1174,7 @@
                     </div>
 
                     <input type="hidden" name="daysOfWeek" value={automationDaysOfWeek.join(',')} />
+                    <input type="hidden" name="timezone" value={browserTimezone} />
 
                     <div class="flex gap-3 pt-4">
                         <button
@@ -1188,10 +1202,19 @@
                     <div class="glass-card rounded-lg p-6 border border-resin-lavender/20" transition:slide>
                         <div class="flex items-start justify-between mb-2">
                             <h3 class="font-bold text-resin-charcoal">{automation.title}</h3>
-                            <form method="POST" action="?/deleteAutomation" use:enhance>
+                            <form
+                                method="POST"
+                                action="?/deleteAutomation"
+                                use:enhance
+                                onsubmit={(event) => {
+                                    if (!confirm('Remove this routine and its upcoming focus sessions?')) event.preventDefault();
+                                }}
+                            >
                                 <input type="hidden" name="automationId" value={automation.id} />
                                 <button
                                     type="submit"
+                                    aria-label={`Remove ${automation.title} routine`}
+                                    title="Remove routine"
                                     class="text-resin-earth/60 hover:text-red-500 transition-colors"
                                 >
                                     <Trash2 class="w-4 h-4" />

@@ -72,7 +72,7 @@
         <section class="privacy-block text-center">
             <div class="w-16 h-16 rounded-full mx-auto flex items-center justify-center"><LockKeyhole size={28} /></div>
             <h2>Your privacy comes first</h2>
-            <p>The apps and sites you block stay on your device. Resin never reads your notes, the pages you visit, your passwords, or your history. What you share with Resin stays with Resin.</p>
+            <p>Your iOS Screen Time selections stay on your device. If you enable sync, Resin stores the notes, focus timing, and Chrome blocklist domains needed to keep your devices in agreement. Resin never stores the pages you visit, form data, passwords, or browsing history.</p>
             <a href="/privacy">Read the privacy policy →</a>
         </section>
     </div>

@@ -17,6 +17,14 @@ const NO_STORE_HEADERS = {
 const MAX_DATE_RANGE_DAYS = 366;
 const ACTIVITY_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+function parseActivityDate(value: string): Date | null {
+	if (!ACTIVITY_DATE_RE.test(value)) return null;
+	const parsed = new Date(`${value}T00:00:00.000Z`);
+	return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+		? parsed
+		: null;
+}
+
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const supabase = locals.supabase;
 
@@ -41,13 +49,13 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	}
 
 	// Validate date format
-	if (!ACTIVITY_DATE_RE.test(startStr) || !ACTIVITY_DATE_RE.test(endStr)) {
+	const startDate = parseActivityDate(startStr);
+	const endDate = parseActivityDate(endStr);
+	if (!startDate || !endDate) {
 		return json({ error: 'Invalid date format (use YYYY-MM-DD)' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
-	const startDate = new Date(`${startStr}T00:00:00.000Z`);
-	const endDate = new Date(`${endStr}T00:00:00.000Z`);
 	const rangeDays = Math.floor((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
-	if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || rangeDays < 1 || rangeDays > MAX_DATE_RANGE_DAYS) {
+	if (rangeDays < 1 || rangeDays > MAX_DATE_RANGE_DAYS) {
 		return json({ error: 'Date range must be valid and no longer than one year' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
 

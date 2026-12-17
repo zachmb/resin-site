@@ -5,10 +5,12 @@
 
 import { parseCommands } from '$lib/utils/commandParser';
 import { lookup } from 'node:dns/promises';
+import { request as httpsRequest } from 'node:https';
 
 const MAX_COMMAND_CONTENT_LENGTH = 6000;
+const MAX_COMMANDS_PER_NOTE = 10;
 const OUTBOUND_FETCH_TIMEOUT_MS = 8000;
-const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
+const INLINE_CONTROL_CHAR_RE = /[\u0000-\u0009\u000B-\u000C\u000E-\u001F\u007F]/g;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,254}$/i;
 const TELEGRAM_BOT_TOKEN_RE = /^\d{6,16}:[A-Za-z0-9_-]{24,96}$/;
 const TELEGRAM_CHAT_ID_RE = /^-?\d{1,20}$|^@[A-Za-z0-9_]{5,64}$/;
@@ -30,7 +32,11 @@ interface CommandConfig {
 }
 
 function cleanCommandContent(value: string): string {
-  return value.replace(CONTROL_CHAR_RE, ' ').trim().slice(0, MAX_COMMAND_CONTENT_LENGTH);
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(INLINE_CONTROL_CHAR_RE, ' ')
+    .trim()
+    .slice(0, MAX_COMMAND_CONTENT_LENGTH);
 }
 
 function commandLabel(command: any): string {
@@ -76,7 +82,13 @@ function isPublicResolvedAddress(address: string): boolean {
   );
 }
 
-async function requireSafeOutboundUrl(rawUrl: string | undefined, serviceName: string): Promise<string> {
+interface SafeOutboundTarget {
+  url: URL;
+  address: string;
+  family: 4 | 6;
+}
+
+async function requireSafeOutboundUrl(rawUrl: string | undefined, serviceName: string): Promise<SafeOutboundTarget> {
   if (!rawUrl) throw new Error(`${serviceName} URL not configured`);
 
   let url: URL;
@@ -95,11 +107,56 @@ async function requireSafeOutboundUrl(rawUrl: string | undefined, serviceName: s
     throw new Error(`${serviceName} URL is not allowed`);
   }
 
-  return url.toString();
+  const selectedAddress = addresses[0];
+  if (selectedAddress.family !== 4 && selectedAddress.family !== 6) {
+    throw new Error(`${serviceName} URL is not allowed`);
+  }
+
+  return { url, address: selectedAddress.address, family: selectedAddress.family };
 }
 
 function outboundSignal(): AbortSignal {
   return AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS);
+}
+
+async function postJsonToSafeUrl(
+  rawUrl: string | undefined,
+  serviceName: string,
+  body: Record<string, unknown>
+): Promise<void> {
+  const target = await requireSafeOutboundUrl(rawUrl, serviceName);
+  const payload = JSON.stringify(body);
+
+  await new Promise<void>((resolve, reject) => {
+    const request = httpsRequest(target.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload).toString()
+      },
+      lookup: (_hostname, _options, callback) => {
+        if (typeof _options === 'object' && _options.all) {
+          callback(null, [{ address: target.address, family: target.family }]);
+        } else {
+          callback(null, target.address, target.family);
+        }
+      }
+    }, (response) => {
+      const statusCode = response.statusCode ?? 0;
+      response.destroy();
+      if (statusCode >= 200 && statusCode < 300) {
+        resolve();
+      } else {
+        reject(new Error(`${serviceName} request failed`));
+      }
+    });
+
+    request.setTimeout(OUTBOUND_FETCH_TIMEOUT_MS, () => {
+      request.destroy(new Error(`${serviceName} request timed out`));
+    });
+    request.on('error', reject);
+    request.end(payload);
+  });
 }
 
 /**
@@ -121,17 +178,17 @@ export async function executeNoteCommands(
     return acc;
   }, {} as Record<string, CommandConfig>);
 
-  for (const command of parsed.commands) {
+  const commands = parsed.commands.slice(0, MAX_COMMANDS_PER_NOTE);
+  const commandResults = await Promise.all(commands.map(async (command) => {
     const config = enabledConfigs[command.type];
 
     if (!config || !config.enabled) {
-      results.push(safeResult(false, `Command "${command.type}" is not configured`, command));
-      continue;
+      return safeResult(false, `Command "${command.type}" is not configured`, command);
     }
 
-    const result = await executeCommand(command, config, parsed.contentWithoutCommands);
-    results.push(result);
-  }
+    return executeCommand(command, config, parsed.contentWithoutCommands);
+  }));
+  results.push(...commandResults);
 
   return results;
 }
@@ -192,24 +249,12 @@ async function executeWebhook(
   config: CommandConfig,
   noteContent: string
 ): Promise<ExecutionResult> {
-  const url = await requireSafeOutboundUrl(config.config.url, 'Webhook');
-
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      redirect: 'error',
-      signal: outboundSignal(),
-      body: JSON.stringify({
-        content: noteContent,
-        timestamp: new Date().toISOString(),
-        source: 'Resin'
-      })
+    await postJsonToSafeUrl(config.config.url, 'Webhook', {
+      content: noteContent,
+      timestamp: new Date().toISOString(),
+      source: 'Resin'
     });
-
-    if (!response.ok) {
-      throw new Error('Webhook request failed');
-    }
 
     return safeResult(true, 'Posted to webhook', command);
   } catch (error) {
@@ -225,23 +270,11 @@ async function executeSlack(
   config: CommandConfig,
   noteContent: string
 ): Promise<ExecutionResult> {
-  const webhookUrl = await requireSafeOutboundUrl(config.config.webhook_url, 'Slack webhook');
-
   try {
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      redirect: 'error',
-      signal: outboundSignal(),
-      body: JSON.stringify({
-        text: noteContent,
-        channel: config.config.channel
-      })
+    await postJsonToSafeUrl(config.config.webhook_url, 'Slack webhook', {
+      text: noteContent,
+      channel: config.config.channel
     });
-
-    if (!response.ok) {
-      throw new Error('Slack request failed');
-    }
 
     return safeResult(true, 'Posted to Slack', command);
   } catch (error) {
@@ -294,23 +327,11 @@ async function executeDiscord(
   config: CommandConfig,
   noteContent: string
 ): Promise<ExecutionResult> {
-  const webhookUrl = await requireSafeOutboundUrl(config.config.webhook_url, 'Discord webhook');
-
   try {
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      redirect: 'error',
-      signal: outboundSignal(),
-      body: JSON.stringify({
-        content: noteContent,
-        username: 'Resin'
-      })
+    await postJsonToSafeUrl(config.config.webhook_url, 'Discord webhook', {
+      content: noteContent,
+      username: 'Resin'
     });
-
-    if (!response.ok) {
-      throw new Error('Discord request failed');
-    }
 
     return safeResult(true, 'Posted to Discord', command);
   } catch (error) {

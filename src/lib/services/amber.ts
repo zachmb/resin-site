@@ -10,6 +10,8 @@ import { isPermanentAPNsTokenFailure, sendPushWithResult } from './apns';
 import { syncStonesFromNotes } from '$lib/services/gamification';
 import type { Chronotype } from '$lib/types';
 import { readBoundedJsonResponse } from '$lib/server/requestBody';
+import { weekdayIndexInTimezone } from '$lib/server/timezone';
+import { loadGoogleRefreshToken } from '$lib/server/googleCredentials';
 
 const admin = createClient(PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false }
@@ -87,13 +89,8 @@ export interface DeepSeekTask {
 }
 
 export async function getGoogleAccessToken(userId: string): Promise<string> {
-    const { data: creds } = await admin
-        .from('user_credentials')
-        .select('google_refresh_token')
-        .eq('id', userId)
-        .single();
-
-    if (!creds?.google_refresh_token) throw new Error('No Google refresh token stored');
+    const googleRefreshToken = await loadGoogleRefreshToken(userId);
+    if (!googleRefreshToken) throw new Error('No Google refresh token stored');
 
     const res = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
@@ -102,7 +99,7 @@ export async function getGoogleAccessToken(userId: string): Promise<string> {
             client_id: GOOGLE_CLIENT_ID,
             client_secret: GOOGLE_CLIENT_SECRET,
             grant_type: 'refresh_token',
-            refresh_token: creds.google_refresh_token,
+            refresh_token: googleRefreshToken,
         }),
         signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS)
     });
@@ -184,7 +181,8 @@ export async function deleteCalendarEvent(accessToken: string, eventId: string):
         `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
         {
             method: 'DELETE',
-            headers: { Authorization: `Bearer ${accessToken}` }
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS)
         }
     );
     if (!res.ok && res.status !== 404) {
@@ -213,6 +211,7 @@ export async function updateCalendarEvent(
             method: 'PATCH',
             headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
+            signal: AbortSignal.timeout(OUTBOUND_FETCH_TIMEOUT_MS)
         }
     );
     if (!res.ok) {
@@ -561,12 +560,25 @@ export async function runActivationPipeline(userId: string, sessionId: string, r
         throw new Error('Activation text is required');
     }
 
-    // 1. Mark session as processing
-    await admin.from('amber_sessions').update({ status: 'processing' }).eq('id', sessionId).eq('user_id', userId);
+    const { data: processingSession, error: processingSessionError } = await admin
+        .from('amber_sessions')
+        .select('id')
+        .eq('id', sessionId)
+        .eq('user_id', userId)
+        .eq('status', 'processing')
+        .maybeSingle();
+
+    if (processingSessionError || !processingSession) {
+        throw processingSessionError ?? new Error('Session is not awaiting activation');
+    }
+
+    let createdCalendarEventId: string | null = null;
+    let createdTaskId: string | null = null;
+    let sessionScheduled = false;
+    let gToken: string | null = null;
 
     try {
         // 2. Refresh Google tokens (Optional)
-        let gToken: string | null = null;
         let freeBusy = '';
         try {
             gToken = await getGoogleAccessToken(userId);
@@ -587,8 +599,7 @@ export async function runActivationPipeline(userId: string, sessionId: string, r
             .single();
 
         // Get day-specific availability for today
-        const today = new Date();
-        const dayOfWeek = today.getDay(); // 0=Sun, 6=Sat
+        const dayOfWeek = weekdayIndexInTimezone(new Date(), timezone);
         const availSchedule = profile?.availability_schedule as any[] || null;
         let dayStartHour = start_hour;
         let dayEndHour = end_hour;
@@ -628,28 +639,18 @@ export async function runActivationPipeline(userId: string, sessionId: string, r
         const description = safePlanDescription(plan.ai_plan);
 
         // 4. Calendar event (if token exists)
-        let calEventId = null;
         if (gToken) {
             try {
-                calEventId = await createCalendarEvent(gToken!, plan, displayTitle, timezone);
+                createdCalendarEventId = await createCalendarEvent(gToken, plan, displayTitle, timezone);
             } catch {
                 console.warn('[amber_service] Calendar creation failed (non-fatal)');
             }
         }
 
-        // 5. Update amber_session
-        await admin.from('amber_sessions').upsert({
-            id: sessionId,
-            user_id: userId,
-            raw_text: rawText,
-            display_title: displayTitle,
-            status: 'scheduled',
-            intensity: intensity.toFixed(2),
-        });
-
-        // 6. Tasks
+        // 5. Tasks
+        createdTaskId = crypto.randomUUID();
         const taskRow = {
-            id: crypto.randomUUID(),
+            id: createdTaskId,
             session_id: sessionId,
             title: displayTitle,
             description,
@@ -657,14 +658,39 @@ export async function runActivationPipeline(userId: string, sessionId: string, r
             sequence_order: 1,
             start_time: plan.scheduling.start_time,
             end_time: plan.scheduling.end_time,
-            calendar_event_id: calEventId,
+            calendar_event_id: createdCalendarEventId,
             requires_focus: plan.blocking_active,
             requires_camera_verification: plan.requires_verification,
         };
-        await admin.from('amber_tasks').upsert(taskRow);
+        const { error: taskError } = await admin.from('amber_tasks').upsert(taskRow);
+        if (taskError) throw taskError;
 
-        // 6.5. Sync stones based on note count (1 note = 1 stone)
-        await syncStonesFromNotes(userId);
+        // 6. Publish the plan only if it is still processing
+        const { data: scheduledSession, error: sessionScheduleError } = await admin
+            .from('amber_sessions')
+            .update({
+                raw_text: rawText,
+                display_title: displayTitle,
+                status: 'scheduled',
+                intensity: intensity.toFixed(2),
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', sessionId)
+            .eq('user_id', userId)
+            .eq('status', 'processing')
+            .select('id')
+            .maybeSingle();
+
+        if (sessionScheduleError || !scheduledSession) {
+            throw sessionScheduleError ?? new Error('Session state changed before activation completed');
+        }
+        sessionScheduled = true;
+
+        // 6.5. Gamification is best-effort once the session is durably scheduled.
+        const stoneSyncResult = await Promise.allSettled([syncStonesFromNotes(userId)]);
+        if (stoneSyncResult[0].status === 'rejected') {
+            console.warn('[amber_service] Post-schedule stone sync failed');
+        }
 
         // 7. Push Notifications
         const { data: tokens } = await admin
@@ -707,7 +733,24 @@ export async function runActivationPipeline(userId: string, sessionId: string, r
         return { success: true, plan };
     } catch (err) {
         console.error('[amber_service] Pipeline failed');
-        await admin.from('amber_sessions').update({ status: 'failed' }).eq('id', sessionId).eq('user_id', userId);
+        if (!sessionScheduled) {
+            if (createdTaskId) {
+                await admin.from('amber_tasks').delete().eq('id', createdTaskId).eq('session_id', sessionId);
+            }
+            if (createdCalendarEventId && gToken) {
+                try {
+                    await deleteCalendarEvent(gToken, createdCalendarEventId);
+                } catch {
+                    console.warn('[amber_service] Calendar rollback failed');
+                }
+            }
+        }
+        await admin
+            .from('amber_sessions')
+            .update({ status: 'failed', updated_at: new Date().toISOString() })
+            .eq('id', sessionId)
+            .eq('user_id', userId)
+            .eq('status', 'processing');
         throw err;
     }
 }

@@ -27,9 +27,9 @@ export async function getUserBlockedDomains(userId: string): Promise<string[]> {
 		adminClient.from('profiles').select('blocked_domains').eq('id', userId).maybeSingle()
 	]);
 
-	if (customError && profileError) {
+	if (customError || profileError) {
 		console.error('[blocking-domains] blocked domain lookup failed');
-		return [];
+		throw new Error('Blocked domain lookup failed');
 	}
 
 	const domains = [

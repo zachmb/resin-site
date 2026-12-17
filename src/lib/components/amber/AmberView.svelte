@@ -1175,12 +1175,18 @@
                             <button
                                 onclick={async () => {
                                     if (insightsLoading || showInsights) return;
+                                    if (!window.confirm(
+                                        'Generate AI insights? Resin will send this session’s note and task details to DeepSeek for processing.'
+                                    )) return;
                                     insightsLoading = true;
                                     try {
                                         const res = await fetch('/api/insights/generate', {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({ sessionId: selectedSession.id })
+                                            body: JSON.stringify({
+                                                sessionId: selectedSession.id,
+                                                consentToAiProcessing: true
+                                            })
                                         });
                                         if (res.ok) {
                                             insightsData = await res.json();
@@ -1203,7 +1209,7 @@
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                                     </svg>
-                                    <span>Insights</span>
+                                    <span>AI Insights</span>
                                 {/if}
                             </button>
                         {/if}

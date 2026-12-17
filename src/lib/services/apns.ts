@@ -16,6 +16,8 @@ const APNS_PUSH_TIMEOUT_MS = 8000
 const APNS_MAX_ERROR_RESPONSE_BYTES = 2_000
 const APNS_MAX_PAYLOAD_BYTES = 4_096
 const APNS_DEVICE_TOKEN_RE = /^[a-f0-9]{64}$/i
+const APNS_IDENTIFIER_RE = /^[A-Z0-9]{10}$/
+const APNS_BUNDLE_ID_RE = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/
 const APNS_KNOWN_REASONS = new Set([
     'BadCollapseId',
     'BadDeviceToken',
@@ -109,7 +111,6 @@ export interface APNsPushResult {
 
 const PERMANENT_TOKEN_FAILURES = new Set([
     'BadDeviceToken',
-    'DeviceTokenNotForTopic',
     'Unregistered'
 ])
 
@@ -123,6 +124,15 @@ function parseAPNsReason(body: string): string {
         // APNs should return JSON, but keep a safe fallback for proxies/dev.
     }
     return 'Unknown'
+}
+
+function hasRequiredAPNsConfiguration(): boolean {
+    const privateKeyLabel = 'PRIVATE' + ' KEY'
+    return APNS_IDENTIFIER_RE.test(APNS_KEY_ID) &&
+        APNS_IDENTIFIER_RE.test(APNS_TEAM_ID) &&
+        APNS_BUNDLE_ID_RE.test(APNS_BUNDLE_ID) &&
+        APNS_PRIVATE_KEY.includes(`-----BEGIN ${privateKeyLabel}-----`) &&
+        APNS_PRIVATE_KEY.includes(`-----END ${privateKeyLabel}-----`)
 }
 
 async function readBoundedTextResponse(response: Response, maxLength: number): Promise<string> {
@@ -158,6 +168,10 @@ export async function sendPushWithResult(deviceToken: string, payload: APNsPaylo
         console.warn('[APNs] Push skipped: invalid device token')
         return { success: false, status: 400, reason: 'BadDeviceToken' }
     }
+    if (!hasRequiredAPNsConfiguration()) {
+        console.error('[APNs] Push skipped: provider configuration is missing or invalid')
+        return { success: false, status: 503, reason: 'ServiceUnavailable' }
+    }
 
     const apnsPayload = {
         aps: {
@@ -173,7 +187,13 @@ export async function sendPushWithResult(deviceToken: string, payload: APNsPaylo
         return { success: false, status: 400, reason: 'PayloadTooLarge' }
     }
 
-    const jwt = await makeJWT()
+    let jwt: string
+    try {
+        jwt = await makeJWT()
+    } catch {
+        console.error('[APNs] Push skipped: provider authentication failed')
+        return { success: false, status: 503, reason: 'ServiceUnavailable' }
+    }
 
     const url = `${APNS_HOST}/3/device/${deviceToken}`
     let response: Response

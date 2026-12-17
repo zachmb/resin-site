@@ -153,9 +153,9 @@ function verifierAlgorithmForAlg(alg: string): string {
 /**
  * Fetch and cache Apple's public keys
  */
-async function getApplePublicKeys(): Promise<ApplePublicKeySet> {
+async function getApplePublicKeys(forceRefresh = false): Promise<ApplePublicKeySet> {
 	const now = Date.now();
-	if (cachedKeys && now - keysCacheTime < KEYS_CACHE_DURATION) {
+	if (!forceRefresh && cachedKeys && now - keysCacheTime < KEYS_CACHE_DURATION) {
 		return cachedKeys;
 	}
 
@@ -191,10 +191,14 @@ async function verifyAppleNotification(signedPayload: string): Promise<AppleNoti
 		const alg = typeof header.alg === 'string' ? header.alg : '';
 		const kid = typeof header.kid === 'string' ? header.kid : '';
 		if (!kid) throw new Error('Missing Apple notification key id');
-		const publicKeys = await getApplePublicKeys();
+		let publicKeys = await getApplePublicKeys();
 
 		// Find the matching key by kid
-		const key = publicKeys.keys.find((candidate) => candidate.kid === kid);
+		let key = publicKeys.keys.find((candidate) => candidate.kid === kid);
+		if (!key) {
+			publicKeys = await getApplePublicKeys(true);
+			key = publicKeys.keys.find((candidate) => candidate.kid === kid);
+		}
 		if (!key) {
 			throw new Error('No matching Apple notification key');
 		}
@@ -298,10 +302,6 @@ function getAppleSubject(payload: AppleNotificationPayload): string | null {
 	return payload.sub ?? payload.data?.sub ?? null;
 }
 
-function getAppleEmail(payload: AppleNotificationPayload): string | null {
-	return payload.email ?? payload.data?.email ?? null;
-}
-
 function identityMatchesAppleSubject(identity: any, subject: string): boolean {
 	if (identity?.provider !== 'apple') return false;
 	return (
@@ -314,9 +314,7 @@ function identityMatchesAppleSubject(identity: any, subject: string): boolean {
 
 async function findAppleUserId(payload: AppleNotificationPayload): Promise<string | null> {
 	const subject = getAppleSubject(payload);
-	const email = getAppleEmail(payload)?.toLowerCase();
-
-	if (!subject && !email) return null;
+	if (!subject) return null;
 
 	for (let page = 1; page <= 20; page += 1) {
 		const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
@@ -327,11 +325,7 @@ async function findAppleUserId(payload: AppleNotificationPayload): Promise<strin
 
 		const user = data.users.find((candidate: any) => {
 			const identities = Array.isArray(candidate.identities) ? candidate.identities : [];
-			if (subject && identities.some((identity: any) => identityMatchesAppleSubject(identity, subject))) return true;
-			if (email && candidate.email?.toLowerCase() === email) {
-				return identities.some((identity: any) => identity?.provider === 'apple');
-			}
-			return false;
+			return identities.some((identity: any) => identityMatchesAppleSubject(identity, subject));
 		});
 
 		if (user) return user.id;

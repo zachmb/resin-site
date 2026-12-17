@@ -9,6 +9,7 @@
     let { data } = $props();
     let notes = $derived($page.data.notes || []);
     let edges = $derived($page.data.edges || []);
+    let mapLoadFailed = $derived(Boolean($page.data.mapLoadFailed));
 
     let mappedNotes = $derived(notes.filter((n: any) => n.is_on_map));
     let unmappedNotes = $derived(notes.filter((n: any) => !n.is_on_map));
@@ -90,7 +91,11 @@
                 </div>
             {/each}
 
-            {#if unmappedNotes.length === 0}
+            {#if mapLoadFailed}
+                <div class="p-4 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl" role="alert">
+                    Saved notes could not be loaded completely. Refresh before editing the map.
+                </div>
+            {:else if unmappedNotes.length === 0}
                 <div
                     class="flex flex-col items-center justify-center p-8 text-center text-resin-earth/50"
                 >
@@ -102,14 +107,30 @@
 
     <!-- Main Map Canvas -->
     <div class="flex-1 relative h-full">
-        <MindMap
-            notes={mappedNotes}
-            initialEdges={edges}
-            onNoteDropped={handleDropAction}
-        />
+        {#if mapLoadFailed}
+            <div class="h-full flex items-center justify-center p-8">
+                <div class="max-w-md rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-950">
+                    <p class="font-semibold">The map could not be loaded completely.</p>
+                    <p class="mt-2 text-sm text-amber-900/75">Editing is paused to avoid overwriting connections from a partial view.</p>
+                    <button
+                        type="button"
+                        onclick={() => window.location.reload()}
+                        class="mt-4 rounded-lg bg-amber-900 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-950"
+                    >
+                        Reload map
+                    </button>
+                </div>
+            </div>
+        {:else}
+            <MindMap
+                notes={mappedNotes}
+                initialEdges={edges}
+                onNoteDropped={handleDropAction}
+            />
+        {/if}
 
         <!-- Auto-save Indicator Toast -->
-        {#if showAutoSaveHint}
+        {#if showAutoSaveHint && !mapLoadFailed}
             <div
                 transition:fade={{ duration: 200 }}
                 class="absolute bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-resin-forest text-white rounded-full shadow-lg z-20 text-sm font-medium flex items-center gap-2"

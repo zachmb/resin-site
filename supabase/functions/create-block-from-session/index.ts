@@ -52,6 +52,15 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      {
+        status: 405,
+        headers: { 'Content-Type': 'application/json', 'Allow': 'POST, OPTIONS', ...corsHeaders }
+      }
+    )
+  }
 
   try {
     // Verify authentication via Authorization header
@@ -64,12 +73,10 @@ async function handler(req: Request): Promise<Response> {
       )
     }
 
-    // Extract user_id from JWT
-    // In production, you'd verify the JWT signature here
-    // For now, we trust the Authorization header; Supabase middleware verifies it
+    // Supabase Auth verifies the access token before the service-role client is used.
     const { data: { user }, error: userError } = await supabase.auth.getUser(token)
 
-    if (userError || !user) {
+    if (userError || !user || !UUID_RE.test(user.id)) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized: invalid token' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -77,6 +84,34 @@ async function handler(req: Request): Promise<Response> {
     }
 
     const userId = user.id
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('extension_enabled, blocking_enabled, auto_block_sessions')
+      .eq('id', userId)
+      .maybeSingle()
+
+    if (profileError || !profile) {
+      console.error('[create-block-from-session] Profile settings query error')
+      return new Response(
+        JSON.stringify({ error: 'Failed to verify extension protection settings' }),
+        { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
+    if (
+      profile.extension_enabled !== true ||
+      profile.blocking_enabled !== true ||
+      profile.auto_block_sessions !== true
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          blocks_created: [],
+          message: 'Automatic session blocking is disabled.'
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
 
     // Parse request
     let body: Record<string, unknown>
@@ -97,16 +132,22 @@ async function handler(req: Request): Promise<Response> {
 
     const normalizedCategoryIds = normalizeCategoryIds(category_ids)
 
-    if (!session_id || typeof session_id !== 'string' || !UUID_RE.test(session_id) || normalizedCategoryIds.length === 0) {
+    if (!session_id || typeof session_id !== 'string' || !UUID_RE.test(session_id) || !Array.isArray(category_ids) || category_ids.length === 0) {
       return new Response(
         JSON.stringify({ error: 'Missing required fields: session_id, category_ids' }),
         { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       )
     }
 
-    if (normalizedCategoryIds.length > MAX_CATEGORY_IDS) {
+    if (category_ids.length > MAX_CATEGORY_IDS) {
       return new Response(
         JSON.stringify({ error: `Too many categories; maximum is ${MAX_CATEGORY_IDS}` }),
+        { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
+    if (normalizedCategoryIds.length !== category_ids.length) {
+      return new Response(
+        JSON.stringify({ error: 'Category IDs must be valid and unique' }),
         { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       )
     }
@@ -123,14 +164,6 @@ async function handler(req: Request): Promise<Response> {
       return new Response(
         JSON.stringify({ error: 'Session not found or unauthorized' }),
         { status: 404, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-      )
-    }
-
-    const blockWindowMs = blockEndTime.getTime() - blockStartTime.getTime()
-    if (blockWindowMs <= 0 || blockWindowMs > MAX_BLOCK_WINDOW_MS) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid block window' }),
-        { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       )
     }
 
@@ -159,50 +192,120 @@ async function handler(req: Request): Promise<Response> {
       blockEndTime = new Date(blockStartTime.getTime() + 90 * 60 * 1000)
     }
 
-    // 3. Create active_blocks entries (one per category)
-    const blocksToCreate = normalizedCategoryIds.map(category_id => ({
-      user_id: userId,
-      category_id,
-      session_id,
-      server_start_time: blockStartTime.toISOString(),
-      server_end_time: blockEndTime.toISOString()
-    }))
-
-    const { data: createdBlocks, error: createError } = await supabase
-      .from('active_blocks')
-      .insert(blocksToCreate)
-      .select('id, category_id, server_start_time, server_end_time')
-
-    if (createError) {
-      console.error('[create-block-from-session] Insert error')
+    const blockWindowMs = blockEndTime.getTime() - blockStartTime.getTime()
+    if (blockWindowMs <= 0 || blockWindowMs > MAX_BLOCK_WINDOW_MS) {
       return new Response(
-        JSON.stringify({ error: 'Failed to create blocks' }),
+        JSON.stringify({ error: 'Invalid block window' }),
+        { status: 400, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
+
+    // 3. Create active_blocks entries (one per category)
+    const { data: existingBlocks, error: existingBlocksError } = await supabase
+      .from('active_blocks')
+      .select('id, category_id, server_start_time, server_end_time')
+      .eq('user_id', userId)
+      .eq('session_id', session_id)
+      .in('category_id', normalizedCategoryIds)
+
+    if (existingBlocksError) {
+      console.error('[create-block-from-session] Existing blocks query error')
+      return new Response(
+        JSON.stringify({ error: 'Failed to check existing blocks' }),
         { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       )
     }
 
-    // 4. Log audit event
-    await supabase
-      .from('block_audit_log')
-      .insert({
-        user_id: userId,
-        event_type: 'created',
-        event_details: {
-          session_id,
-          num_blocks: createdBlocks?.length || 0,
-          categories: normalizedCategoryIds
-        },
-        platform: 'server'
-      })
-      .catch(() => console.error('[create-block-from-session] Audit error'))
+    const existingCategoryIds = new Set(
+      (existingBlocks || []).map(block => block.category_id)
+    )
+    let synchronizedExistingBlocks = existingBlocks || []
+    if (synchronizedExistingBlocks.length > 0) {
+      const { data: updatedBlocks, error: updateError } = await supabase
+        .from('active_blocks')
+        .update({
+          server_start_time: blockStartTime.toISOString(),
+          server_end_time: blockEndTime.toISOString()
+        })
+        .eq('user_id', userId)
+        .eq('session_id', session_id)
+        .in('id', synchronizedExistingBlocks.map(block => block.id))
+        .select('id, category_id, server_start_time, server_end_time')
 
-    console.log('[create-block-from-session] Created', createdBlocks?.length || 0, 'blocks')
+      if (updateError) {
+        console.error('[create-block-from-session] Existing blocks update error')
+        return new Response(
+          JSON.stringify({ error: 'Failed to synchronize existing blocks' }),
+          { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+        )
+      }
+      if ((updatedBlocks?.length ?? 0) !== synchronizedExistingBlocks.length) {
+        return new Response(
+          JSON.stringify({ error: 'Active blocks changed during synchronization; retry' }),
+          { status: 409, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+        )
+      }
+      synchronizedExistingBlocks = updatedBlocks || []
+    }
+
+    const blocksToCreate = normalizedCategoryIds
+      .filter(categoryId => !existingCategoryIds.has(categoryId))
+      .map(category_id => ({
+        user_id: userId,
+        category_id,
+        session_id,
+        server_start_time: blockStartTime.toISOString(),
+        server_end_time: blockEndTime.toISOString()
+      }))
+
+    let createdBlocks: typeof existingBlocks = []
+    if (blocksToCreate.length > 0) {
+      const { data, error: createError } = await supabase
+        .from('active_blocks')
+        .insert(blocksToCreate)
+        .select('id, category_id, server_start_time, server_end_time')
+
+      if (createError) {
+        console.error('[create-block-from-session] Insert error')
+        return new Response(
+          JSON.stringify({ error: 'Failed to create blocks' }),
+          { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+        )
+      }
+
+      createdBlocks = data || []
+    }
+
+    const blocks = [...synchronizedExistingBlocks, ...createdBlocks]
+
+    // 4. Log audit event
+    if (createdBlocks.length > 0) {
+      const { error: auditError } = await supabase
+        .from('block_audit_log')
+        .insert({
+          user_id: userId,
+          event_type: 'created',
+          event_details: {
+            session_id,
+            num_blocks: createdBlocks.length,
+            categories: createdBlocks.map(block => block.category_id)
+          },
+          platform: 'server'
+        })
+      if (auditError) {
+        console.error('[create-block-from-session] Audit error')
+      }
+    }
+
+    console.log('[create-block-from-session] Created', createdBlocks.length, 'blocks')
 
     return new Response(
       JSON.stringify({
         success: true,
-        blocks_created: createdBlocks || [],
-        message: `Created ${createdBlocks?.length || 0} active blocks. Propagating to all devices via Realtime.`
+        blocks_created: blocks,
+        message: createdBlocks.length > 0
+          ? `Created ${createdBlocks.length} active blocks. Propagating to all devices via Realtime.`
+          : 'Active blocks already exist for this session.'
       }),
       { status: 200, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
     )

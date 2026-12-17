@@ -49,6 +49,18 @@ const routeOwnedCorsPrefixes = [
 ]
 const routeOwnedCorsV1Prefixes = routeOwnedCorsPrefixes.map((prefix) => prefix.replace('/api/', '/api/v1/'))
 const csrfProtectedMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const crossOriginBearerMutationPaths = new Set([
+    '/api/activate',
+    '/api/focus',
+    '/api/devices/heartbeat',
+    '/api/devices/register-token',
+    '/api/devices/unregister-token',
+    '/api/v1/activate',
+    '/api/v1/focus',
+    '/api/v1/devices/heartbeat',
+    '/api/v1/devices/register-token',
+    '/api/v1/devices/unregister-token'
+])
 const mutationContentTypes = new Set([
     'application/x-www-form-urlencoded',
     'multipart/form-data',
@@ -64,7 +76,8 @@ function isCsrfCandidate(event: Parameters<Handle>[0]['event']) {
         // than silently falling back to the user's Resin cookies.
         if (!event.request.headers.has('origin')) return false
         const authorization = event.request.headers.get('authorization') ?? ''
-        return !authorization.startsWith('Bearer ')
+        const allowsCrossOriginBearer = crossOriginBearerMutationPaths.has(event.url.pathname)
+        return !(allowsCrossOriginBearer && authorization.startsWith('Bearer '))
     }
 
     const contentType = event.request.headers.get('content-type')?.toLowerCase() ?? ''

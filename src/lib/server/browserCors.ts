@@ -9,9 +9,18 @@ const ALLOWED_BROWSER_ORIGINS = new Set([
 	'http://localhost:5173',
 	'http://127.0.0.1:5173'
 ]);
+const CHROME_EXTENSION_ID_RE = /^[a-p]{32}$/;
+const ALLOWED_CHROME_EXTENSION_IDS = new Set(
+	(process.env.RESIN_CHROME_EXTENSION_IDS ?? '')
+		.split(',')
+		.map((id) => id.trim().toLowerCase())
+		.filter((id) => CHROME_EXTENSION_ID_RE.test(id))
+);
 
 function isAllowedChromeExtensionOrigin(origin: string): boolean {
-	return /^chrome-extension:\/\/[a-p]{32}$/.test(origin);
+	if (!origin.startsWith('chrome-extension://')) return false;
+	const extensionId = origin.slice('chrome-extension://'.length).toLowerCase();
+	return CHROME_EXTENSION_ID_RE.test(extensionId) && ALLOWED_CHROME_EXTENSION_IDS.has(extensionId);
 }
 
 export function browserCorsHeaders(request: Request): HeadersInit {

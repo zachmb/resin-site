@@ -11,6 +11,7 @@ const MAX_REQUEST_BODY_LENGTH = 8_000;
 const MAX_JWT_LENGTH = 8192;
 const JWT_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RFC3339_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/i;
 const TIMEZONE_RE = /^[A-Za-z0-9_+\-/.]{1,64}$/;
 const NO_STORE_HEADERS = {
     'Cache-Control': 'no-store, max-age=0',
@@ -39,6 +40,31 @@ function logRescheduleIssue(scope: string, error: unknown) {
         status: typeof issue?.status === 'number' || typeof issue?.status === 'string' ? issue.status : undefined,
         hasMessage: typeof issue?.message === 'string' && issue.message.length > 0
     });
+}
+
+async function updateSessionBlockWindow(
+    sessionId: string,
+    userId: string,
+    startTime: string,
+    endTime: string
+): Promise<void> {
+    const [{ error: blockingSessionError }, { error: activeBlockError }] = await Promise.all([
+        adminClient
+            .from('blocking_sessions')
+            .update({ start_time: startTime, end_time: endTime, updated_at: new Date().toISOString() })
+            .eq('id', sessionId)
+            .eq('user_id', userId)
+            .eq('is_active', true),
+        adminClient
+            .from('active_blocks')
+            .update({ server_start_time: startTime, server_end_time: endTime })
+            .eq('session_id', sessionId)
+            .eq('user_id', userId)
+            .is('cancelled_by_user_at', null)
+    ]);
+
+    if (blockingSessionError) throw blockingSessionError;
+    if (activeBlockError) throw activeBlockError;
 }
 
 export const POST = async ({ request, setHeaders }: RequestEvent) => {
@@ -81,8 +107,14 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
         if (typeof task_id !== 'string' || !UUID_RE.test(task_id)) {
             return json({ error: 'Invalid task' }, { status: 400, headers });
         }
-        const safeNewStartTime = String(new_start_time);
-        const safeNewEndTime = String(new_end_time);
+        if (typeof new_start_time !== 'string' || typeof new_end_time !== 'string') {
+            return json({ error: 'Invalid task time' }, { status: 400, headers });
+        }
+        const safeNewStartTime = new_start_time.trim();
+        const safeNewEndTime = new_end_time.trim();
+        if (!RFC3339_TIMESTAMP_RE.test(safeNewStartTime) || !RFC3339_TIMESTAMP_RE.test(safeNewEndTime)) {
+            return json({ error: 'Task times must include an explicit timezone' }, { status: 400, headers });
+        }
         const newStart = new Date(safeNewStartTime);
         const newEnd = new Date(safeNewEndTime);
         const windowMs = newEnd.getTime() - newStart.getTime();
@@ -92,6 +124,8 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
         if (windowMs < MIN_TASK_WINDOW_MS || windowMs > MAX_TASK_WINDOW_MS) {
             return json({ error: 'Task window must be between 1 minute and 24 hours' }, { status: 400, headers });
         }
+        const canonicalNewStartTime = newStart.toISOString();
+        const canonicalNewEndTime = newEnd.toISOString();
 
         // 3. Fetch task then verify session ownership
         const { data: taskData, error: taskError } = await adminClient
@@ -107,7 +141,7 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
         const sessionId = (taskData as any).session_id as string;
         const { data: sessionData, error: sessionError } = await adminClient
             .from('amber_sessions')
-            .select('id, user_id')
+            .select('id, user_id, status')
             .eq('id', sessionId)
             .maybeSingle();
 
@@ -117,6 +151,9 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
 
         if (sessionData.user_id !== user.id) {
             return json({ error: 'Permission denied' }, { status: 403, headers });
+        }
+        if (sessionData.status !== 'scheduled') {
+            return json({ error: 'Only scheduled sessions can be rescheduled' }, { status: 409, headers });
         }
 
         // 4. Determine timezone from profile
@@ -131,12 +168,54 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
 
         const timezone = validTimezone(profile?.timezone) ?? validTimezone(clientTimezone) ?? 'UTC';
 
+        const { data: sessionTasks, error: sessionTasksError } = await adminClient
+            .from('amber_tasks')
+            .select('id, start_time, end_time')
+            .eq('session_id', sessionId);
+
+        if (sessionTasksError || !sessionTasks) {
+            logRescheduleIssue('session_tasks_lookup_failed', sessionTasksError);
+            throw sessionTasksError ?? new Error('Session tasks lookup returned no rows');
+        }
+
+        const currentWindows = sessionTasks.map((task) => ({
+            id: task.id,
+            start: new Date(task.start_time),
+            end: new Date(task.end_time)
+        }));
+        if (currentWindows.some(({ start, end }) =>
+            !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start
+        )) {
+            return json({ error: 'Session contains an invalid task window' }, { status: 409, headers });
+        }
+
+        const oldSessionStart = new Date(Math.min(...currentWindows.map(({ start }) => start.getTime()))).toISOString();
+        const oldSessionEnd = new Date(Math.max(...currentWindows.map(({ end }) => end.getTime()))).toISOString();
+        const projectedWindows = currentWindows.map((task) => task.id === task_id
+            ? { ...task, start: newStart, end: newEnd }
+            : task
+        );
+        const newSessionStart = new Date(Math.min(...projectedWindows.map(({ start }) => start.getTime()))).toISOString();
+        const newSessionEnd = new Date(Math.max(...projectedWindows.map(({ end }) => end.getTime()))).toISOString();
+
+        try {
+            await updateSessionBlockWindow(sessionId, user.id, newSessionStart, newSessionEnd);
+        } catch (blockError) {
+            logRescheduleIssue('blocking_window_update_failed', blockError);
+            try {
+                await updateSessionBlockWindow(sessionId, user.id, oldSessionStart, oldSessionEnd);
+            } catch (rollbackError) {
+                logRescheduleIssue('blocking_window_rollback_failed', rollbackError);
+            }
+            return json({ error: 'Failed to update the session blocking window' }, { status: 500, headers });
+        }
+
         // 5. Update task times before changing the external Calendar event
         const { data: updatedTask, error: updateError } = await adminClient
             .from('amber_tasks')
             .update({
-                start_time: safeNewStartTime,
-                end_time: safeNewEndTime,
+                start_time: canonicalNewStartTime,
+                end_time: canonicalNewEndTime,
                 updated_at: new Date().toISOString(),
             })
             .eq('id', task_id)
@@ -146,6 +225,11 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
 
         if (updateError || !updatedTask) {
             logRescheduleIssue('task_update_failed', updateError);
+            try {
+                await updateSessionBlockWindow(sessionId, user.id, oldSessionStart, oldSessionEnd);
+            } catch (rollbackError) {
+                logRescheduleIssue('task_update_blocking_rollback_failed', rollbackError);
+            }
             throw updateError ?? new Error('Task update returned no row');
         }
 
@@ -158,8 +242,8 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
                     gToken,
                     taskData.calendar_event_id,
                     taskData.title,
-                    safeNewStartTime,
-                    safeNewEndTime,
+                    canonicalNewStartTime,
+                    canonicalNewEndTime,
                     timezone
                 );
                 if (!success) {

@@ -1,12 +1,24 @@
 import type { PageServerLoad, Actions } from './$types';
 import { redirect, fail } from '@sveltejs/kit';
 import { syncStonesFromNotes, recordDailyActivity } from '$lib/services/gamification';
+import { userHasProAccess } from '$lib/server/auth';
+import { dateStringInTimezone, dayBoundsInTimezone, weekdayIndexInTimezone } from '$lib/server/timezone';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_HOME_TODAY_TASKS = 100;
 const MAX_HOME_WEEK_SESSIONS = 500;
 const MAX_HOME_WEEK_TASKS = 1000;
 const MAX_HOME_AUTOMATIONS = 50;
+const MAX_NOTE_CONTENT_CHARS = 20_000;
+const MAX_AUTOMATION_TITLE_LENGTH = 120;
+const MIN_AUTOMATION_DURATION_MINUTES = 1;
+const MAX_AUTOMATION_DURATION_MINUTES = 480;
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const AUTOMATION_DAY_LABELS = new Map([
+    ['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'],
+    ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']
+]);
 
 const logHomeIssue = (scope: string, error: unknown) => {
     const issue = error as { code?: unknown; name?: unknown; message?: unknown };
@@ -28,6 +40,35 @@ const extractTitle = (content: string) => {
     }
     return '';
 };
+
+const parseNoteContent = (data: FormData) => {
+    const content = data.get('content');
+    if (typeof content !== 'string' || !content.trim()) {
+        return { error: 'Note content cannot be empty' } as const;
+    }
+    if (content.length > MAX_NOTE_CONTENT_CHARS) {
+        return { error: `Note content must be ${MAX_NOTE_CONTENT_CHARS.toLocaleString()} characters or fewer` } as const;
+    }
+    return { content } as const;
+};
+
+const runNoteSideEffects = async (userId: string) => {
+    const results = await Promise.allSettled([
+        syncStonesFromNotes(userId),
+        recordDailyActivity(userId)
+    ]);
+    if (results.some((result) => result.status === 'rejected')) {
+        console.warn('[home] Note saved but profile sync was incomplete');
+    }
+};
+
+function normalizeAutomationDays(value: string): string {
+    const days = value
+        .split(',')
+        .map((day) => AUTOMATION_DAY_LABELS.get(day.trim().slice(0, 3).toLowerCase()))
+        .filter((day): day is string => Boolean(day));
+    return Array.from(new Set(days)).join(',');
+}
 
 const insertNote = async (supabase: any, row: { user_id: string; title: string; content: string; created_at: string }) => {
     const now = new Date().toISOString();
@@ -85,20 +126,20 @@ export const load: PageServerLoad = async ({ locals: { supabase, getUser } }) =>
 
     const userId = user.id;
     const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString();
 
-    // Week boundaries for heatmap
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - 6);
-    startOfWeek.setHours(0, 0, 0, 0);
-
-    // 1. Profile
     const { data: profile } = await supabase
         .from('profiles')
-        .select('id, total_stones, current_streak, extension_enabled, web_onboarded')
+        .select('id, total_stones, current_streak, extension_enabled, web_onboarded, timezone')
         .eq('id', userId)
         .single();
+
+    const timeZone = typeof profile?.timezone === 'string' ? profile.timezone : 'UTC';
+    const dayBounds = dayBoundsInTimezone(now, timeZone);
+    const startOfDay = dayBounds.start.toISOString();
+    const endOfDay = dayBounds.end.toISOString();
+
+    // Week boundaries for heatmap
+    const startOfWeek = dayBoundsInTimezone(now, timeZone, -6).start;
 
     // 2. Recent Notes (amber_sessions)
     const { data: recentNotes } = await supabase
@@ -123,7 +164,7 @@ export const load: PageServerLoad = async ({ locals: { supabase, getUser } }) =>
         `)
         .eq('amber_sessions.user_id', userId)
         .gte('start_time', startOfDay)
-        .lte('start_time', endOfDay)
+        .lt('start_time', endOfDay)
         .order('start_time', { ascending: true })
         .limit(MAX_HOME_TODAY_TASKS);
 
@@ -165,14 +206,17 @@ export const load: PageServerLoad = async ({ locals: { supabase, getUser } }) =>
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const heatmap: { day: string; date: string; sessions: number; focusMinutes: number }[] = [];
     for (let i = 6; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
-        const daySessions = (weekSessions || []).filter((s: any) => s.created_at?.startsWith(dateStr));
-        const dayTasks = (weekTasks || []).filter((t: any) => t.start_time?.startsWith(dateStr));
+        const dayStart = dayBoundsInTimezone(now, timeZone, -i).start;
+        const dateStr = dateStringInTimezone(dayStart, timeZone);
+        const daySessions = (weekSessions || []).filter((s: any) =>
+            typeof s.created_at === 'string' && dateStringInTimezone(new Date(s.created_at), timeZone) === dateStr
+        );
+        const dayTasks = (weekTasks || []).filter((t: any) =>
+            typeof t.start_time === 'string' && dateStringInTimezone(new Date(t.start_time), timeZone) === dateStr
+        );
         const focusMins = dayTasks.reduce((sum: number, t: any) => sum + (t.estimated_minutes || 0), 0);
         heatmap.push({
-            day: dayNames[d.getDay()],
+            day: dayNames[weekdayIndexInTimezone(dayStart, timeZone)],
             date: dateStr,
             sessions: daySessions.length,
             focusMinutes: focusMins,
@@ -272,11 +316,9 @@ export const actions: Actions = {
         const supabase = await getAuthenticatedSupabase();
 
         const data = await request.formData();
-        const content = data.get('content')?.toString() || '';
-
-        if (!content.trim()) {
-            return fail(400, { error: 'Note content cannot be empty' });
-        }
+        const noteInput = parseNoteContent(data);
+        if ('error' in noteInput) return fail(400, { error: noteInput.error });
+        const { content } = noteInput;
 
         const title = extractTitle(content);
         const { data: note, error } = await insertNote(supabase, {
@@ -291,9 +333,7 @@ export const actions: Actions = {
             return fail(500, { error: 'Failed to create note' });
         }
 
-        // Sync profile to update stone count and streak after saving a note
-        await syncStonesFromNotes(user.id);
-        await recordDailyActivity(user.id);
+        await runNoteSideEffects(user.id);
 
         return { success: true, noteId: note.id, redirectTo: `/notes?id=${note.id}` };
     },
@@ -304,11 +344,9 @@ export const actions: Actions = {
         const supabase = await getAuthenticatedSupabase();
 
         const data = await request.formData();
-        const content = data.get('content')?.toString() || '';
-
-        if (!content.trim()) {
-            return fail(400, { error: 'Note content cannot be empty' });
-        }
+        const noteInput = parseNoteContent(data);
+        if ('error' in noteInput) return fail(400, { error: noteInput.error });
+        const { content } = noteInput;
 
         const title = extractTitle(content);
         const { data: note, error } = await insertNote(supabase, {
@@ -323,9 +361,7 @@ export const actions: Actions = {
             return fail(500, { error: 'Failed to create note' });
         }
 
-        // Sync profile to update stone count and streak after scheduling a note
-        await syncStonesFromNotes(user.id);
-        await recordDailyActivity(user.id);
+        await runNoteSideEffects(user.id);
 
         return { success: true, noteId: note.id, redirectTo: `/amber` };
     },
@@ -333,16 +369,30 @@ export const actions: Actions = {
     createAutomation: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
         const user = await getUser();
         if (!user) return fail(401, { error: 'Unauthorized' });
+        if (!(await userHasProAccess(user.id))) {
+            return fail(402, { error: 'Resin Pro is required to create web focus routines.' });
+        }
         const supabase = await getAuthenticatedSupabase();
 
         const data = await request.formData();
-        const title = data.get('title')?.toString() || '';
-        const time = data.get('time')?.toString() || '';
-        const duration = parseInt(data.get('duration')?.toString() || '25');
-        const daysOfWeek = data.get('daysOfWeek')?.toString() || '';
+        const title = (data.get('title')?.toString() || '')
+            .replace(CONTROL_CHARS_RE, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, MAX_AUTOMATION_TITLE_LENGTH);
+        const time = data.get('time')?.toString().trim() || '';
+        const duration = Number(data.get('duration'));
+        const daysOfWeek = normalizeAutomationDays(data.get('daysOfWeek')?.toString() || '');
 
-        if (!title || !time || !daysOfWeek) {
-            return fail(400, { error: 'Missing required fields' });
+        if (!title || !TIME_RE.test(time) || !daysOfWeek) {
+            return fail(400, { error: 'Invalid routine details' });
+        }
+        if (
+            !Number.isInteger(duration) ||
+            duration < MIN_AUTOMATION_DURATION_MINUTES ||
+            duration > MAX_AUTOMATION_DURATION_MINUTES
+        ) {
+            return fail(400, { error: 'Invalid routine duration' });
         }
 
         try {

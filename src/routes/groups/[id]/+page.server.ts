@@ -1,5 +1,6 @@
-import { redirect, fail } from '@sveltejs/kit';
+import { redirect, fail, error as httpError } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
+import { adminClient } from '$lib/server/auth';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
@@ -21,10 +22,11 @@ function cleanNoteColor(value: unknown): string {
     return typeof value === 'string' && NOTE_COLORS.has(value) ? value : 'amber';
 }
 
-function parsePositiveInt(value: unknown, fallback: number, min: number, max: number): number {
-    const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : NaN;
-    if (!Number.isFinite(parsed)) return fallback;
-    return Math.min(max, Math.max(min, parsed));
+function parsePositiveInt(value: unknown, fallback: number, min: number, max: number): number | null {
+    if (value === null || value === undefined) return fallback;
+    if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
 }
 
 export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedSupabase, getUser } }) => {
@@ -38,30 +40,40 @@ export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedS
     const groupId = params.id;
 
     // Verify user is a member of this group
-    const { data: membership } = await supabase
+    const { data: membership, error: membershipError } = await supabase
         .from('focus_group_members')
         .select('role')
         .eq('group_id', groupId)
         .eq('user_id', user.id)
         .single();
 
+    if (membershipError && membershipError.code !== 'PGRST116') {
+        console.error('[groups] Failed to verify membership');
+        throw httpError(503, 'Group access could not be verified. Please try again.');
+    }
+
     if (!membership) {
         throw redirect(303, '/groups');
     }
 
     // Fetch group details (includes board_id)
-    const { data: group } = await supabase
+    const { data: group, error: groupError } = await supabase
         .from('focus_groups')
         .select('id, name, description, board_id')
         .eq('id', groupId)
         .single();
+
+    if (groupError && groupError.code !== 'PGRST116') {
+        console.error('[groups] Failed to load group');
+        throw httpError(503, 'This group could not be loaded. Please try again.');
+    }
 
     if (!group) {
         throw redirect(303, '/groups');
     }
 
     // Fetch group members with profiles
-    const { data: members } = await supabase
+    const { data: members, error: membersError } = await supabase
         .from('focus_group_members')
         .select(`
             user_id,
@@ -99,7 +111,7 @@ export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedS
 
     // ==================== NOTES TAB ====================
     // Fetch board notes for the group's note board
-    const { data: notes } = await supabase
+    const { data: notes, error: notesError } = await supabase
         .from('board_notes')
         .select(`
             id,
@@ -132,7 +144,7 @@ export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedS
 
     // ==================== FOCUS TAB ====================
     // Fetch all focus sessions with participants
-    const { data: fetchedFocusSessions } = await supabase
+    const { data: fetchedFocusSessions, error: focusSessionsError } = await supabase
         .from('group_focus_sessions')
         .select(`
             id,
@@ -147,8 +159,34 @@ export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedS
         .order('start_time', { ascending: true })
         .limit(MAX_GROUP_FOCUS_SESSIONS);
 
+    const nowMs = Date.now();
+    const completedSessionIds = new Set(
+        (fetchedFocusSessions || [])
+            .filter((focusSession) => {
+                if (focusSession.status !== 'active') return false;
+                const startMs = new Date(focusSession.start_time).getTime();
+                const durationMinutes = Number(focusSession.duration_minutes);
+                return Number.isFinite(startMs) && Number.isFinite(durationMinutes) &&
+                    startMs + durationMinutes * 60 * 1000 <= nowMs;
+            })
+            .map((focusSession) => focusSession.id)
+    );
+
+    if (completedSessionIds.size > 0) {
+        const { error: completionError } = await adminClient
+            .from('group_focus_sessions')
+            .update({ status: 'completed' })
+            .eq('group_id', groupId)
+            .eq('status', 'active')
+            .in('id', Array.from(completedSessionIds));
+        if (completionError) {
+            console.error('[groups] Error finalizing elapsed focus sessions');
+        }
+    }
+
     const focusSessions = (fetchedFocusSessions || []).map((focusSession) => ({
         ...focusSession,
+        status: completedSessionIds.has(focusSession.id) ? 'completed' : focusSession.status,
         group_session_participants: (focusSession.group_session_participants || []).filter(
             (participant: any) => participant.left_at === null
         )
@@ -171,7 +209,6 @@ export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedS
         }
     }
 
-    const nowMs = Date.now();
     const activeFocusSessions = (focusSessions || []).filter(s => s.status === 'active');
     const scheduledFocusSessions = (focusSessions || []).filter(
         s => s.status === 'scheduled' && new Date(s.start_time).getTime() > nowMs
@@ -189,6 +226,7 @@ export const load: PageServerLoad = async ({ params, locals: { getAuthenticatedS
         scheduledFocusSessions,
         missedFocusSessions,
         activeFocusSessions,
+        partialLoadFailed: Boolean(membersError || notesError || focusSessionsError),
         currentUserId: user.id,
         userRole: membership.role
     };
@@ -276,16 +314,19 @@ export const actions: Actions = {
             .single();
         if (!group?.board_id) return fail(500, { error: 'Group board not found' });
 
-        const { error } = await supabase
+        const { data: updatedNote, error } = await supabase
             .from('board_notes')
             .update({ title, content, color })
             .eq('id', noteId)
-            .eq('board_id', group.board_id);
+            .eq('board_id', group.board_id)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             console.error('[groups] Error updating note');
             return fail(500, { error: 'Failed to update note' });
         }
+        if (!updatedNote) return fail(404, { error: 'Note not found' });
 
         return { success: true };
     },
@@ -318,16 +359,19 @@ export const actions: Actions = {
             .single();
         if (!group?.board_id) return fail(500, { error: 'Group board not found' });
 
-        const { error } = await supabase
+        const { data: deletedNote, error } = await supabase
             .from('board_notes')
             .delete()
             .eq('id', noteId)
-            .eq('board_id', group.board_id);
+            .eq('board_id', group.board_id)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             console.error('[groups] Error deleting note');
             return fail(500, { error: 'Failed to delete note' });
         }
+        if (!deletedNote) return fail(404, { error: 'Note not found' });
 
         return { success: true };
     },
@@ -407,6 +451,13 @@ export const actions: Actions = {
         if (!title || !startTime) {
             return fail(400, { error: 'Title and start time are required' });
         }
+        if (durationMinutes === null || maxParticipants === null) {
+            return fail(400, { error: 'Duration or participant limit is invalid' });
+        }
+        const parsedStartTime = new Date(startTime);
+        if (!Number.isFinite(parsedStartTime.getTime()) || parsedStartTime <= new Date()) {
+            return fail(400, { error: 'Start time must be in the future' });
+        }
 
         const { error } = await supabase
             .from('group_focus_sessions')
@@ -415,7 +466,7 @@ export const actions: Actions = {
                 created_by: user.id,
                 title,
                 description,
-                start_time: startTime,
+                start_time: parsedStartTime.toISOString(),
                 duration_minutes: durationMinutes,
                 max_participants: maxParticipants,
                 status: 'scheduled'
@@ -452,6 +503,7 @@ export const actions: Actions = {
         const title = cleanText(data.get('title'), MAX_TITLE_LENGTH) || 'Group Focus Session';
         const description = cleanText(data.get('description'), MAX_DESCRIPTION_LENGTH) || null;
         const durationMinutes = parsePositiveInt(data.get('duration_minutes'), 25, 1, 480);
+        if (durationMinutes === null) return fail(400, { error: 'Duration is invalid' });
 
         const { data: focusSession, error } = await supabase
             .from('group_focus_sessions')
@@ -516,12 +568,24 @@ export const actions: Actions = {
 
         const { data: focusSession } = await supabase
             .from('group_focus_sessions')
-            .select('id, max_participants')
+            .select('id, max_participants, start_time, duration_minutes, status')
             .eq('id', sessionId)
             .eq('group_id', groupId)
             .in('status', ['scheduled', 'active'])
             .single();
         if (!focusSession) return fail(404, { error: 'Session not found' });
+        const nowMs = Date.now();
+        const startMs = new Date(focusSession.start_time).getTime();
+        const durationMinutes = Number(focusSession.duration_minutes);
+        if (!Number.isFinite(startMs) || !Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+            return fail(500, { error: 'Session timing is invalid' });
+        }
+        if (startMs + durationMinutes * 60 * 1000 <= nowMs) {
+            return fail(409, { error: 'This session has ended' });
+        }
+        if (focusSession.status === 'scheduled' && startMs <= nowMs) {
+            return fail(409, { error: 'This reminder has not been started' });
+        }
 
         // Check if already joined
         const { data: existingParticipant } = await supabase
@@ -550,25 +614,40 @@ export const actions: Actions = {
         }
 
         const joinedAt = new Date().toISOString();
-        const { error } = existingParticipant
+        const { data: joinedParticipant, error } = existingParticipant
             ? await supabase
                 .from('group_session_participants')
                 .update({ joined_at: joinedAt, left_at: null })
                 .eq('id', existingParticipant.id)
                 .eq('session_id', sessionId)
                 .eq('user_id', user.id)
+                .not('left_at', 'is', null)
+                .select('id')
+                .maybeSingle()
             : await supabase
                 .from('group_session_participants')
                 .insert({
                     session_id: sessionId,
                     user_id: user.id,
                     joined_at: joinedAt
-                });
+                })
+                .select('id')
+                .maybeSingle();
 
         if (error) {
             console.error('[groups] Error joining session');
+            if (error.code === '23505') {
+                return fail(409, { error: 'You already have a participation record for this session' });
+            }
+            if (error.code === '23514') {
+                return fail(409, { error: 'This session can no longer be joined or is full' });
+            }
+            if (error.code === '42501') {
+                return fail(403, { error: 'You are no longer a member of this group' });
+            }
             return fail(500, { error: 'Failed to join session' });
         }
+        if (!joinedParticipant) return fail(409, { error: 'Session participation changed. Please try again.' });
 
         return { success: true };
     },
@@ -601,16 +680,20 @@ export const actions: Actions = {
             .single();
         if (!focusSession) return fail(409, { error: 'This session can no longer be left' });
 
-        const { error } = await supabase
+        const { data: leftParticipant, error } = await supabase
             .from('group_session_participants')
             .update({ left_at: new Date().toISOString() })
             .eq('session_id', sessionId)
-            .eq('user_id', user.id);
+            .eq('user_id', user.id)
+            .is('left_at', null)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             console.error('[groups] Error leaving session');
             return fail(500, { error: 'Failed to leave session' });
         }
+        if (!leftParticipant) return fail(409, { error: 'You are not in this session' });
 
         return { success: true };
     }

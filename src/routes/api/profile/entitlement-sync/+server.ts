@@ -13,9 +13,9 @@
  */
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { adminClient, isProAccountType, isValidResinSyncKey, normalizeEmail, resolveExistingUserIdByEmail } from '$lib/server/auth';
+import { adminClient, isValidResinSyncKey, normalizeEmail, resolveExistingUserIdByEmail } from '$lib/server/auth';
 import { readBoundedJsonBody, RequestBodyError } from '$lib/server/requestBody';
-import { verifyProEntitlement } from '$lib/server/storekit';
+import { appAccountTokenForEmail, verifyProEntitlement } from '$lib/server/storekit';
 
 const MAX_REQUEST_BODY_LENGTH = 8_000;
 const NO_STORE_HEADERS = {
@@ -56,48 +56,37 @@ export const POST: RequestHandler = async ({ request, setHeaders }) => {
 		return json({ error: 'is_pro boolean required' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
 
-	const userId = await resolveExistingUserIdByEmail(normalizedEmail);
-	if (!userId) {
-		return json({ success: true }, { headers: NO_STORE_HEADERS });
+	// Verify before account lookup. RESIN_SYNC_KEY ships in the client, so it
+	// cannot safely authorize email-existence checks by itself.
+	const verification = await verifyProEntitlement(
+		signed_transaction,
+		appAccountTokenForEmail(normalizedEmail)
+	);
+	if (is_pro && !verification.verified) {
+		return json({
+			error: 'Server StoreKit verification required',
+			code: 'STOREKIT_SERVER_VERIFICATION_REQUIRED',
+			reason: verification.reason
+		}, { status: 403, headers: NO_STORE_HEADERS });
 	}
-
-	const { data: currentProfile, error: profileLookupError } = await adminClient
-		.from('profiles')
-		.select('account_type')
-		.eq('id', userId)
-		.maybeSingle();
-
-	if (profileLookupError) {
-		console.error('[entitlement-sync] profile lookup failed');
-		return json({ error: 'Failed to sync entitlement' }, { status: 500, headers: NO_STORE_HEADERS });
-	}
-
-	const currentAccountType = typeof currentProfile?.account_type === 'string'
-		? currentProfile.account_type
-		: 'free';
-	const currentlyPro = isProAccountType(currentAccountType);
-
-	// Granting Pro is the money-sensitive path: require a cryptographically
-	// verified App Store transaction, never the client's word alone. Any failure
-	// (missing/forged JWS, wrong bundle/product, revoked, expired) falls closed.
-	if (is_pro && !currentlyPro) {
-		const verification = await verifyProEntitlement(signed_transaction);
-		if (!verification.verified) {
-			return json({
-				error: 'Server StoreKit verification required',
-				code: 'STOREKIT_SERVER_VERIFICATION_REQUIRED',
-				reason: verification.reason,
-				account_type: currentAccountType
-			}, { status: 403, headers: NO_STORE_HEADERS });
-		}
-	}
-
-	if (!is_pro && currentlyPro) {
+	if (!is_pro && verification.reason !== 'expired' && verification.reason !== 'revoked') {
 		return json({
 			success: true,
-			account_type: currentAccountType,
 			code: 'ENTITLEMENT_UNCHANGED'
 		}, { headers: NO_STORE_HEADERS });
+	}
+
+	let userId: string | null;
+	try {
+		userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	} catch {
+		return json({ error: 'Failed to resolve account' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
+	if (!userId) {
+		return json({
+			error: 'No Resin web account exists for this email',
+			code: 'ACCOUNT_NOT_FOUND'
+		}, { status: 404, headers: NO_STORE_HEADERS });
 	}
 
 	const accountType = is_pro ? 'pro' : 'free';

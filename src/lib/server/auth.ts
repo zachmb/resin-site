@@ -53,7 +53,7 @@ export async function resolveExistingUserIdByEmail(email: string): Promise<strin
 
 	if (profileError) {
 		console.error('[resolveExistingUserIdByEmail] profile lookup failed');
-		return null;
+		throw new Error('Account lookup failed');
 	}
 	if (existingProfile?.id) return existingProfile.id;
 	return null;

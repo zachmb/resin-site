@@ -59,6 +59,7 @@ export const POST: RequestHandler = async (event) => {
             .from('device_tokens')
             .select('id')
             .eq('user_id', userId)
+            .eq('is_active', true)
             .in('token', tokenCandidates)
             .order('updated_at', { ascending: false, nullsFirst: false })
             .order('last_used_at', { ascending: false, nullsFirst: false })
@@ -85,11 +86,11 @@ export const POST: RequestHandler = async (event) => {
         const { data: updatedDevice, error } = await supabase
             .from('device_tokens')
             .update({
-                last_used_at: new Date().toISOString(),
-                is_active: true
+                last_used_at: new Date().toISOString()
             })
             .eq('id', device.id)
             .eq('user_id', userId)
+            .eq('is_active', true)
             .in('token', tokenCandidates)
             .select('id')
             .maybeSingle();

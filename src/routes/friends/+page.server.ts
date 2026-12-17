@@ -71,10 +71,14 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
 		.order('created_at', { ascending: false })
 		.limit(MAX_FRIEND_REQUESTS);
 
-	const [{ data: receivedRequests }, { data: sentRequests }] = await Promise.all([
+	const [receivedRequestsResponse, sentRequestsResponse] = await Promise.all([
 		receivedRequestsPromise,
 		sentRequestsPromise
 	]);
+	const { data: receivedRequests, error: receivedRequestsError } = receivedRequestsResponse;
+	const { data: sentRequests, error: sentRequestsError } = sentRequestsResponse;
+	if (receivedRequestsError) safeDbLog('received_requests_fetch_failed', receivedRequestsError);
+	if (sentRequestsError) safeDbLog('sent_requests_fetch_failed', sentRequestsError);
 
 	const profileIds = Array.from(new Set([
 		...(friendships || []).map((friendship) =>
@@ -125,7 +129,10 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
 	return {
 		friends,
 		pendingReceived,
-		pendingSent
+		pendingSent,
+		friendsLoadFailed: Boolean(
+			friendshipsError || receivedRequestsError || sentRequestsError || profilesError
+		)
 	};
 };
 
@@ -163,25 +170,33 @@ export const actions: Actions = {
 			}
 
 			// Get user profile
-			const { data: profile } = await supabase
+			const { data: profile, error: profileError } = await supabase
 				.from('profiles')
 				.select('id')
 				.eq('id', foundUserId)
-				.single();
+				.maybeSingle();
 
+			if (profileError) {
+				safeDbLog('profile_lookup_failed', profileError);
+				return fail(500, { error: 'Failed to search users' });
+			}
 			if (!profile) {
 				return fail(404, { error: 'User profile not found' });
 			}
 
 			// Check if already friends or pending
-			const { data: existing } = await supabase
+			const { data: existing, error: existingError } = await supabase
 				.from('friendships')
 				.select('status')
 				.or(
 					`and(requester_id.eq.${session.user.id},addressee_id.eq.${foundUserId}),and(requester_id.eq.${foundUserId},addressee_id.eq.${session.user.id})`
 				)
-				.single();
+				.maybeSingle();
 
+			if (existingError) {
+				safeDbLog('existing_friendship_lookup_failed', existingError);
+				return fail(500, { error: 'Failed to search users' });
+			}
 			if (existing) {
 				return fail(400, { error: `Already ${existing.status}` });
 			}
@@ -207,30 +222,39 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const addresseeId = formData.get('addressee_id') as string;
+		const addresseeIdValue = formData.get('addressee_id');
+		const addresseeId = typeof addresseeIdValue === 'string' ? addresseeIdValue : null;
 
 		if (!addresseeId || !UUID_RE.test(addresseeId) || addresseeId === session.user.id) {
 			return fail(400, { error: 'Invalid user' });
 		}
 
-		const { data: addressee } = await supabase
+		const { data: addressee, error: addresseeError } = await supabase
 			.from('profiles')
 			.select('id')
 			.eq('id', addresseeId)
 			.maybeSingle();
+		if (addresseeError) {
+			safeDbLog('addressee_lookup_failed', addresseeError);
+			return fail(500, { error: 'Failed to verify user' });
+		}
 		if (!addressee) {
 			return fail(400, { error: 'Invalid user' });
 		}
 
-		const { data: existing } = await supabase
+		const { data: existing, error: existingError } = await supabase
 			.from('friendships')
-			.select('id')
+			.select('id, requester_id, addressee_id, status, created_at')
 			.or(
 				`and(requester_id.eq.${session.user.id},addressee_id.eq.${addresseeId}),and(requester_id.eq.${addresseeId},addressee_id.eq.${session.user.id})`
 			)
 			.maybeSingle();
+		if (existingError) {
+			safeDbLog('request_existing_lookup_failed', existingError);
+			return fail(500, { error: 'Failed to verify friend request' });
+		}
 		if (existing) {
-			return { success: true };
+			return { success: true, friendship: existing };
 		}
 
 		const { data, error } = await supabase
@@ -243,6 +267,20 @@ export const actions: Actions = {
 			.select('id, requester_id, addressee_id, status, created_at')
 			.single();
 
+		if (error?.code === '23505') {
+			const { data: racedRequest, error: racedLookupError } = await supabase
+				.from('friendships')
+				.select('id, requester_id, addressee_id, status, created_at')
+				.or(
+					`and(requester_id.eq.${session.user.id},addressee_id.eq.${addresseeId}),and(requester_id.eq.${addresseeId},addressee_id.eq.${session.user.id})`
+				)
+				.maybeSingle();
+			if (racedLookupError || !racedRequest) {
+				safeDbLog('raced_request_lookup_failed', racedLookupError || error);
+				return fail(409, { error: 'Friend request already exists' });
+			}
+			return { success: true, friendship: racedRequest };
+		}
 		if (error) {
 			safeDbLog('request_insert_failed', error);
 			return fail(500, { error: 'Failed to send request' });
@@ -259,7 +297,8 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const friendshipId = formData.get('friendship_id') as string;
+		const friendshipIdValue = formData.get('friendship_id');
+		const friendshipId = typeof friendshipIdValue === 'string' ? friendshipIdValue : null;
 
 		if (!friendshipId || !UUID_RE.test(friendshipId)) {
 			return fail(400, { error: 'Invalid friend request' });
@@ -270,12 +309,28 @@ export const actions: Actions = {
 			.update({ status: 'accepted' })
 			.eq('id', friendshipId)
 			.eq('addressee_id', session.user.id)
+			.eq('status', 'pending')
 			.select('id, requester_id, addressee_id, status, created_at')
-			.single();
+			.maybeSingle();
 
 		if (error) {
 			safeDbLog('request_accept_failed', error);
 			return fail(500, { error: 'Failed to accept request' });
+		}
+		if (!data) {
+			const { data: acceptedRequest, error: acceptedLookupError } = await supabase
+				.from('friendships')
+				.select('id, requester_id, addressee_id, status, created_at')
+				.eq('id', friendshipId)
+				.eq('addressee_id', session.user.id)
+				.eq('status', 'accepted')
+				.maybeSingle();
+			if (acceptedLookupError) {
+				safeDbLog('accepted_request_lookup_failed', acceptedLookupError);
+				return fail(500, { error: 'Failed to confirm request status' });
+			}
+			if (!acceptedRequest) return fail(404, { error: 'Pending friend request not found' });
+			return { success: true, friendship: acceptedRequest };
 		}
 
 		return { success: true, friendship: data };
@@ -289,22 +344,25 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const friendshipId = formData.get('friendship_id') as string;
+		const friendshipIdValue = formData.get('friendship_id');
+		const friendshipId = typeof friendshipIdValue === 'string' ? friendshipIdValue : null;
 
 		if (!friendshipId || !UUID_RE.test(friendshipId)) {
 			return fail(400, { error: 'Invalid friend request' });
 		}
 
-		const { error } = await supabase
+		const { count, error } = await supabase
 			.from('friendships')
-			.delete()
+			.delete({ count: 'exact' })
 			.eq('id', friendshipId)
-			.eq('addressee_id', session.user.id);
+			.eq('addressee_id', session.user.id)
+			.eq('status', 'pending');
 
 		if (error) {
 			safeDbLog('request_decline_failed', error);
 			return fail(500, { error: 'Failed to decline request' });
 		}
+		if (!count) return fail(404, { error: 'Pending friend request not found' });
 
 		return { success: true };
 	},
@@ -317,22 +375,25 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const friendshipId = formData.get('friendship_id') as string;
+		const friendshipIdValue = formData.get('friendship_id');
+		const friendshipId = typeof friendshipIdValue === 'string' ? friendshipIdValue : null;
 
 		if (!friendshipId || !UUID_RE.test(friendshipId)) {
 			return fail(400, { error: 'Invalid friendship' });
 		}
 
-		const { error } = await supabase
+		const { count, error } = await supabase
 			.from('friendships')
-			.delete()
+			.delete({ count: 'exact' })
 			.eq('id', friendshipId)
+			.eq('status', 'accepted')
 			.or(`requester_id.eq.${session.user.id},addressee_id.eq.${session.user.id}`);
 
 		if (error) {
 			safeDbLog('friend_remove_failed', error);
 			return fail(500, { error: 'Failed to remove friend' });
 		}
+		if (!count) return fail(404, { error: 'Friendship not found' });
 
 		return { success: true };
 	},

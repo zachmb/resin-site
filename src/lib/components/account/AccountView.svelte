@@ -32,6 +32,13 @@
     let generatedToken = $state("");
     let mobileShowContent = $state(false);
     let deleteConfirmation = $state("");
+    let deleteCollaborationConfirmed = $state(false);
+    const allowDeveloperInstall = import.meta.env.DEV;
+    let calendarConnectionError = $derived(
+        $page.url.searchParams.get('error') === 'calendar-connection-expired'
+            ? 'The Google Calendar connection expired. Please try again.'
+            : ''
+    );
     type AccountCategory =
         | "profile"
         | "preferences"
@@ -83,7 +90,7 @@
     let editingCommandType = $state<string | null>(null);
     let commandConfigForm = $state<Record<string, string>>({});
     let commandConfigError = $state("");
-    let commandConfigAction = $state<"save" | "delete" | null>(null);
+    let commandConfigAction = $state<"save" | "toggle" | "delete" | null>(null);
 
     const commandTypes = [
         { type: 'send-email', icon: '📧', label: 'Email', fields: ['email_address'] },
@@ -1032,6 +1039,11 @@
                                 <p class="text-sm text-resin-earth/70 mb-4">
                                     Find perfect focus windows in your calendar
                                 </p>
+                                {#if calendarConnectionError}
+                                    <p class="text-sm text-red-600 mb-4" role="alert">
+                                        {calendarConnectionError}
+                                    </p>
+                                {/if}
                                 <form
                                     method="POST"
                                     action="?/signInWithGoogle"
@@ -1078,6 +1090,7 @@
                                 </div>
                             </div>
 
+                            {#if allowDeveloperInstall}
                             <div class="space-y-4 mb-8">
                                 <div class="flex items-center gap-3">
                                     <div
@@ -1153,6 +1166,22 @@
                             >
                                 View Repository →
                             </button>
+                            {:else}
+                            <div class="rounded-xl border border-resin-amber/20 bg-white/5 p-5 mb-6">
+                                <p class="text-xs font-bold uppercase tracking-widest text-resin-amber mb-2">
+                                    In review
+                                </p>
+                                <p class="text-sm text-white/70 leading-relaxed">
+                                    Resin Web Shield is being reviewed for the Chrome Web Store. Installation will be available here once it is published.
+                                </p>
+                            </div>
+                            <a
+                                href="/extension"
+                                class="block w-full py-3 bg-white text-resin-charcoal rounded-xl font-bold text-sm text-center hover:bg-resin-amber hover:text-white transition-all shadow-lg active:scale-95"
+                            >
+                                Learn More →
+                            </a>
+                            {/if}
                         </div>
                     </section>
 
@@ -1168,6 +1197,7 @@
                             </h3>
                             <p class="text-sm text-resin-earth/70 mb-4">
                                 Connect external services to your notes. Use <code class="bg-resin-earth/5 px-1.5 py-0.5 rounded text-xs font-mono">claw: [service]</code> syntax in your notes to trigger integrations like email, Slack, Discord, and more.
+                                New integrations stay paused until you explicitly enable them.
                             </p>
                         </div>
 
@@ -1189,17 +1219,56 @@
                                                 {cmdType.label}
                                             </div>
                                             <div class="text-xs text-resin-earth/60">
-                                                {existingConfig ? '✓ Configured' : 'Not configured'}
+                                                {existingConfig
+                                                    ? existingConfig.enabled ? '✓ Active' : 'Paused'
+                                                    : 'Not configured'}
                                             </div>
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onclick={() => startEditingCommand(cmdType.type)}
-                                        class="px-3 py-1.5 text-xs font-bold text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors"
-                                    >
-                                        {existingConfig ? 'Edit' : 'Setup'}
-                                    </button>
+                                    <div class="flex items-center gap-2">
+                                        {#if existingConfig}
+                                            <form
+                                                method="POST"
+                                                action="?/toggleCommandConfig"
+                                                use:enhance={({ cancel }) => {
+                                                    if (!existingConfig.enabled && !window.confirm(`Enable the ${cmdType.label} integration? Notes using its claw command may trigger external actions.`)) {
+                                                        cancel();
+                                                        return;
+                                                    }
+                                                    commandConfigError = "";
+                                                    commandConfigAction = "toggle";
+                                                    return async ({ result, update }) => {
+                                                        commandConfigAction = null;
+                                                        if (result.type === "success" && result.data?.success === true) {
+                                                            await update();
+                                                        } else {
+                                                            startEditingCommand(cmdType.type);
+                                                            commandConfigError = result.type === "failure" && typeof result.data?.error === "string"
+                                                                ? result.data.error
+                                                                : "Integration status could not be changed.";
+                                                        }
+                                                    };
+                                                }}
+                                            >
+                                                <input type="hidden" name="configId" value={existingConfig.id} />
+                                                <input type="hidden" name="enabled" value={existingConfig.enabled ? 'false' : 'true'} />
+                                                <button
+                                                    type="submit"
+                                                    disabled={commandConfigAction !== null}
+                                                    class="px-3 py-1.5 text-xs font-bold text-resin-earth bg-resin-earth/10 hover:bg-resin-earth/20 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                                >
+                                                    {commandConfigAction === "toggle" ? "Updating…" : existingConfig.enabled ? 'Pause' : 'Enable'}
+                                                </button>
+                                            </form>
+                                        {/if}
+                                        <button
+                                            type="button"
+                                            onclick={() => startEditingCommand(cmdType.type)}
+                                            class="px-3 py-1.5 text-xs font-bold text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors"
+                                        >
+                                            {existingConfig ? 'Edit' : 'Setup'}
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {#if editingCommandType === cmdType.type}
@@ -1209,6 +1278,12 @@
                                         <h4 class="font-semibold text-sm text-resin-charcoal">
                                             Configure {cmdType.label}
                                         </h4>
+
+                                        {#if existingConfig && !existingConfig.enabled}
+                                            <p class="text-xs text-resin-earth/65">
+                                                This integration is paused. Saving credentials will not enable it.
+                                            </p>
+                                        {/if}
 
                                         {#if commandConfigError}
                                             <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
@@ -1656,6 +1731,9 @@
                                     Settings → your name → Subscriptions.
                                     Need help? Email support@noteresin.com.
                                 </p>
+                                <p class="mt-3 text-xs font-semibold text-red-950">
+                                    Groups and boards you created—including their shared notes and session history—will be deleted for every member.
+                                </p>
                             </div>
                             <form
                                 method="POST"
@@ -1690,6 +1768,15 @@
                                         class="mt-1 w-full rounded-lg border border-red-200 bg-white/80 px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-red-500/30"
                                     />
                                 </label>
+                                <label class="flex items-start gap-2 text-xs text-red-950/80">
+                                    <input
+                                        type="checkbox"
+                                        name="delete_collaboration_confirmation"
+                                        bind:checked={deleteCollaborationConfirmed}
+                                        class="mt-0.5 rounded border-red-300 text-red-700 focus:ring-red-500/30"
+                                    />
+                                    <span>I understand that shared groups and boards I created will also be permanently deleted.</span>
+                                </label>
                                 {#if accountDeletionError}
                                     <p class="rounded-lg border border-red-300 bg-white/80 p-3 text-sm text-red-900" role="alert">
                                         {accountDeletionError}
@@ -1697,7 +1784,7 @@
                                 {/if}
                                 <button
                                     type="submit"
-                                    disabled={deleteConfirmation !== "DELETE" || loading}
+                                    disabled={deleteConfirmation !== "DELETE" || !deleteCollaborationConfirmed || loading}
                                     class="px-4 py-2 rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                                 >
                                     {loading ? "Deleting..." : "Permanently delete account"}

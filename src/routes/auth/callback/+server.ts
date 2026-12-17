@@ -1,10 +1,11 @@
 import { redirect } from '@sveltejs/kit'
-import { adminClient } from '$lib/server/auth'
+import { storeGoogleRefreshToken } from '$lib/server/googleCredentials'
 
 const IOS_CALLBACK_SCHEME = 'com.resin.app:'
 const IOS_AUTH_CALLBACK_HOSTS = new Set(['auth', 'auth-callback', 'callback', 'login-callback', 'oauth'])
 const isDev = process.env.NODE_ENV === 'development'
 const FALLBACK_REDIRECT_PATH = '/'
+const GOOGLE_CALENDAR_CONNECT_COOKIE = 'resin_google_calendar_connect_user'
 
 function safeWebRedirectPath(next: string, origin: string): string {
     try {
@@ -35,9 +36,19 @@ function safeIOSAuthCallback(next: string, code: string | null): string | null {
     }
 }
 
-export const GET = async ({ url, locals: { supabase } }) => {
+export const GET = async ({ cookies, url, locals: { supabase } }) => {
     const code = url.searchParams.get('code')
     const next = url.searchParams.get('next') ?? '/notes'
+    const isGoogleCalendarConnection = url.searchParams.get('integration') === 'google-calendar'
+    const expectedCalendarUserId = isGoogleCalendarConnection
+        ? cookies.get(GOOGLE_CALENDAR_CONNECT_COOKIE)
+        : null
+    if (isGoogleCalendarConnection) {
+        cookies.delete(GOOGLE_CALENDAR_CONNECT_COOKIE, { path: '/auth/callback' })
+        if (!expectedCalendarUserId) {
+            throw redirect(303, '/account?error=calendar-connection-expired')
+        }
+    }
 
     // ── iOS deep-link pass-through ──────────────────────────────────────────
     // When the iOS app initiates OAuth, it sets redirectTo = com.resin.app://...
@@ -59,12 +70,17 @@ export const GET = async ({ url, locals: { supabase } }) => {
         const { data, error } = await supabase.auth.exchangeCodeForSession(code)
         if (!error && data.session) {
             const { session } = data;
+            if (expectedCalendarUserId && session.user.id !== expectedCalendarUserId) {
+                await supabase.auth.signOut().catch(() => {});
+                throw redirect(303, '/login?error=calendar-account-mismatch')
+            }
             const provider = typeof session.user.app_metadata?.provider === 'string'
                 ? session.user.app_metadata.provider
                 : '';
 
-            // Capture and store the refresh_token separately in user_credentials
-            // This is critical for background token refresh.
+            // Only the explicit Calendar connection flow may replace the stored
+            // Google grant. A normal sign-in has identity-only scopes and must
+            // not overwrite a working Calendar refresh token.
             if (isDev) {
                 console.log('[Auth Callback] Session established:', {
                     has_provider_refresh_token: !!session.provider_refresh_token,
@@ -72,17 +88,13 @@ export const GET = async ({ url, locals: { supabase } }) => {
                 });
             }
 
-            if (provider === 'google' && session.provider_refresh_token) {
+            if (provider === 'google' && isGoogleCalendarConnection && session.provider_refresh_token) {
                 if (isDev) console.log('[Auth Callback] OAuth refresh capability received');
 	                try {
-	                    const updateData: any = {
-	                        id: session.user.id,
-	                        updated_at: new Date().toISOString()
-                    };
-
-                    updateData.google_refresh_token = session.provider_refresh_token;
-
-                    const { error: upsertError } = await adminClient.from('user_credentials').upsert(updateData)
+	                    const { error: upsertError } = await storeGoogleRefreshToken(
+	                        session.user.id,
+	                        session.provider_refresh_token
+	                    )
 
                     if (upsertError) {
 	                        console.error('[Auth Callback] Error storing OAuth refresh capability');
@@ -92,7 +104,7 @@ export const GET = async ({ url, locals: { supabase } }) => {
                 } catch (err) {
                     console.error('[Auth Callback] Unexpected error during token storage');
                 }
-            } else if (provider === 'google') {
+            } else if (provider === 'google' && isGoogleCalendarConnection) {
                 console.warn('[Auth Callback] No provider refresh token found in session. Ensure offline_access and prompt=consent were used.');
             }
 

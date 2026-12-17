@@ -59,7 +59,7 @@ export const load = async ({ locals: { supabase, getSession }, depends }) => {
         current_streak: initCurrentStreak ?? profile.current_streak,
         longest_streak: initLongestStreak ?? profile.longest_streak,
         longest_streak_at: initLongestStreakAt ?? profile.longest_streak_at,
-        sync_notes: profile.sync_notes ?? true
+        sync_notes: profile.sync_notes === true
     } : null;
 
     // Check for active focus sessions (manual or planned)

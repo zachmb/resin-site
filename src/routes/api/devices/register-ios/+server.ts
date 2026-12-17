@@ -3,15 +3,17 @@
  *
  * Registers an iOS APNs device token for a user identified by email. The iOS app
  * is a guest/local client with no Supabase JWT, so it authenticates with the
- * shared RESIN_SYNC_KEY (same model as /api/notes/sync) rather than a Bearer token.
+ * shared RESIN_SYNC_KEY plus an account-bound StoreKit transaction rather than
+ * a Bearer token.
  *
- * Body: { email: string, api_key: string, device_token: string }
+ * Body: { email: string, api_key: string, device_token: string, signed_transaction: string }
  * Response: { success: true }
  */
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { adminClient, isValidResinSyncKey, normalizeEmail, resolveExistingUserIdByEmail } from '$lib/server/auth';
 import { readBoundedJsonBody, RequestBodyError } from '$lib/server/requestBody';
+import { appAccountTokenForEmail, verifyProEntitlement } from '$lib/server/storekit';
 
 const APNS_TOKEN_LENGTH = 64;
 const MAX_REQUEST_BODY_LENGTH = 4_000;
@@ -32,7 +34,7 @@ function isValidAPNSToken(token: string): boolean {
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-	let body: { email?: string; api_key?: string; device_token?: string };
+	let body: { email?: string; api_key?: string; device_token?: string; signed_transaction?: string };
 	try {
 		body = await readBoundedJsonBody(request, MAX_REQUEST_BODY_LENGTH);
 	} catch (error) {
@@ -40,7 +42,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		return json({ error: status === 413 ? 'Request body too large' : 'Invalid JSON body' }, { status, headers: NO_STORE_HEADERS });
 	}
 
-	const { email, api_key, device_token } = body;
+	const { email, api_key, device_token, signed_transaction } = body;
 
 	if (!isValidResinSyncKey(api_key)) {
 		return json({ error: 'Invalid API key' }, { status: 401, headers: NO_STORE_HEADERS });
@@ -56,15 +58,34 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!isValidAPNSToken(normalizedToken)) {
 		return json({ error: 'Invalid device token' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
+	const entitlement = await verifyProEntitlement(
+		signed_transaction,
+		appAccountTokenForEmail(normalizedEmail)
+	);
+	if (!entitlement.verified) {
+		return json({
+			error: 'Pro required',
+			code: 'PRO_REQUIRED',
+			message: 'Device registration requires a verified, account-bound Resin Pro subscription.'
+		}, { status: 402, headers: NO_STORE_HEADERS });
+	}
 
-	const userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	let userId: string | null;
+	try {
+		userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	} catch {
+		return json({ error: 'Failed to resolve account' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
 	if (!userId) {
-		return json({ success: true }, { headers: NO_STORE_HEADERS });
+		return json({
+			error: 'No Resin web account exists for this email',
+			code: 'ACCOUNT_NOT_FOUND'
+		}, { status: 404, headers: NO_STORE_HEADERS });
 	}
 
 	const { data: existing, error: lookupError } = await adminClient
 		.from('device_tokens')
-		.select('id, user_id')
+		.select('id, user_id, is_active')
 		.eq('token', normalizedToken)
 		.maybeSingle();
 
@@ -72,7 +93,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		console.error('[register-ios] token lookup failed');
 		return json({ error: 'Failed to register device token' }, { status: 500, headers: NO_STORE_HEADERS });
 	}
-	if (existing && existing.user_id !== userId) {
+	if (existing?.user_id !== userId && existing?.is_active) {
 		return json({ error: 'Device token already registered' }, { status: 409, headers: NO_STORE_HEADERS });
 	}
 
@@ -86,17 +107,23 @@ export const POST: RequestHandler = async ({ request }) => {
 		updated_at: new Date().toISOString()
 	};
 
-	const { error } = existing
+	const result = existing
 		? await adminClient
 				.from('device_tokens')
 				.update(payload)
 				.eq('id', existing.id)
-				.eq('user_id', userId)
-		: await adminClient.from('device_tokens').insert(payload);
+				.eq('token', normalizedToken)
+				.or(`user_id.eq.${userId},is_active.eq.false`)
+				.select('id')
+				.maybeSingle()
+		: await adminClient.from('device_tokens').insert(payload).select('id').single();
 
-	if (error) {
+	if (result.error) {
 		console.error('[register-ios] upsert failed');
 		return json({ error: 'Failed to register device token' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
+	if (!result.data) {
+		return json({ error: 'Device token already registered' }, { status: 409, headers: NO_STORE_HEADERS });
 	}
 
 	return json({ success: true }, { headers: NO_STORE_HEADERS });

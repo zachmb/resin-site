@@ -11,11 +11,6 @@ const MAX_REQUEST_BODY_LENGTH = 12_000;
 const EXTENSION_DEVICE_ID_RE =
     /^ext-[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f]/g;
-const NO_STORE_HEADERS = {
-    'Cache-Control': 'no-store, max-age=0',
-    Pragma: 'no-cache'
-};
-
 function responseHeaders(request: Request): HeadersInit {
     return browserCorsHeaders(request);
 }
@@ -83,31 +78,11 @@ export const POST: RequestHandler = async (event) => {
 
         const normalizedDeviceName = normalizeDeviceName(deviceName ?? device_name);
 
-        const { error: cleanupError } = await supabase
+        const { data: existing, error: lookupError } = await supabase
             .from('device_tokens')
-            .update({
-                is_active: false,
-                updated_at: new Date().toISOString()
-            })
+            .select('id, user_id, is_active')
             .eq('token', normalizedToken)
-            .neq('user_id', userId);
-
-        if (cleanupError) {
-            console.error('Error clearing previous device token owner');
-            return json(
-                { error: 'Failed to register device token' },
-                { status: 500, headers }
-            );
-        }
-
-        // Check if token already exists. If it belongs to a previous account,
-        // reassign the same row so unique token indexes don't break
-        // re-registration after logout/account switching.
-	        const { data: existing, error: lookupError } = await supabase
-	            .from('device_tokens')
-	            .select('id')
-	            .eq('token', normalizedToken)
-	            .maybeSingle();
+            .maybeSingle();
 
         if (lookupError) {
             console.error('Error looking up existing device token');
@@ -116,11 +91,16 @@ export const POST: RequestHandler = async (event) => {
                 { status: 500, headers }
             );
         }
+        if (existing?.user_id !== userId && existing?.is_active) {
+            return json(
+                { error: 'Device token is already registered to another account' },
+                { status: 409, headers }
+            );
+        }
 
         let result;
 
         if (existing) {
-            // Update existing token
             result = await supabase
                 .from('device_tokens')
                 .update({
@@ -130,13 +110,13 @@ export const POST: RequestHandler = async (event) => {
                     is_active: true,
                     last_used_at: new Date().toISOString(),
                     updated_at: new Date().toISOString()
-	                })
-	                .eq('id', existing.id)
-	                .eq('token', normalizedToken)
-	                .select('id, device_type, device_name, is_active, last_used_at')
-	                .single();
-	        } else {
-            // Insert new token
+                })
+                .eq('id', existing.id)
+                .eq('token', normalizedToken)
+                .or(`user_id.eq.${userId},is_active.eq.false`)
+                .select('id, device_type, device_name, is_active, last_used_at')
+                .maybeSingle();
+        } else {
             result = await supabase
                 .from('device_tokens')
                 .insert({
@@ -144,12 +124,12 @@ export const POST: RequestHandler = async (event) => {
                     token: normalizedToken,
                     device_type: requestedDeviceType,
                     device_name: normalizedDeviceName,
-	                    is_active: true,
-	                    last_used_at: new Date().toISOString()
-	                })
-	                .select('id, device_type, device_name, is_active, last_used_at')
-	                .single();
-	        }
+                    is_active: true,
+                    last_used_at: new Date().toISOString()
+                })
+                .select('id, device_type, device_name, is_active, last_used_at')
+                .single();
+        }
 
         if (result.error) {
             console.error('Error registering device token');
@@ -158,12 +138,18 @@ export const POST: RequestHandler = async (event) => {
                 { status: 500, headers }
             );
         }
+        if (!result.data) {
+            return json(
+                { error: 'Device token is already registered to another account' },
+                { status: 409, headers }
+            );
+        }
 
-	        return json({
-	            success: true,
-	            device_id: result.data?.id,
-	            device: result.data
-	        }, { headers });
+        return json({
+            success: true,
+            device_id: result.data.id,
+            device: result.data
+        }, { headers });
     } catch {
         console.error('Error in register device token');
         return json(

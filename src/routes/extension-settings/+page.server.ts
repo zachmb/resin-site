@@ -82,10 +82,10 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	return {
 		profile: profile || null,
 		isPro,
-		extensionEnabled: profile?.extension_enabled ?? true,
-		blockingEnabled: profile?.blocking_enabled ?? true,
-		autoBlockSessions: profile?.auto_block_sessions ?? false,
-		notificationsEnabled: profile?.extension_notifications ?? true,
+		extensionEnabled: profile?.extension_enabled === true,
+		blockingEnabled: profile?.blocking_enabled === true,
+		autoBlockSessions: profile?.auto_block_sessions === true,
+		notificationsEnabled: profile?.extension_notifications === true,
 		blockedDomains: blockedDomains
 	};
 };

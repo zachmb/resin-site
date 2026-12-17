@@ -10,6 +10,7 @@
     // developer install flow — end users should never be told to `git clone`.
     const CHROME_STORE_URL = "";
     const isPublished = CHROME_STORE_URL.length > 0;
+    const allowDeveloperInstall = import.meta.env.DEV;
 
     let showDevInstall = $state(false);
 
@@ -132,7 +133,7 @@
                     </div>
                 {/if}
 
-                <!-- Developer / manual install — tucked away, not the default -->
+                {#if allowDeveloperInstall}
                 <div class="border-t border-resin-forest/10 pt-4">
                     <button
                         onclick={() => (showDevInstall = !showDevInstall)}
@@ -193,6 +194,7 @@
                         </div>
                     {/if}
                 </div>
+                {/if}
             </div>
 
             <!-- Footer -->

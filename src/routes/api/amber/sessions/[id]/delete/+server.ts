@@ -68,7 +68,44 @@ export const POST = async ({ params, request, setHeaders }: RequestEvent) => {
             });
         }
 
-        // 4. Delete from database before performing irreversible external cleanup
+        // 4. Delete Calendar events while the session still retains the IDs needed for retry
+        if (calendarEventIds.size > 0) {
+            const gToken = await getGoogleAccessToken(user.id);
+            for (const eventId of calendarEventIds) {
+                if (!(await deleteCalendarEvent(gToken, eventId))) {
+                    return json(
+                        { error: 'Failed to remove the session from Google Calendar. Please try again.' },
+                        { status: 502, headers }
+                    );
+                }
+            }
+        }
+
+        const { error: activeBlockError } = await adminClient
+            .from('active_blocks')
+            .delete()
+            .eq('session_id', sessionId)
+            .eq('user_id', user.id);
+        if (activeBlockError) {
+            return json(
+                { error: 'Failed to remove browser protection for this session. Please try again.' },
+                { status: 500, headers }
+            );
+        }
+
+        const { error: blockingSessionError } = await adminClient
+            .from('blocking_sessions')
+            .delete()
+            .eq('id', sessionId)
+            .eq('user_id', user.id);
+        if (blockingSessionError) {
+            return json(
+                { error: 'Failed to remove browser protection for this session. Please try again.' },
+                { status: 500, headers }
+            );
+        }
+
+        // 5. Delete from database after external cleanup succeeds
         const { error: deleteError, count } = await adminClient
             .from('amber_sessions')
             .delete({ count: 'exact' })
@@ -83,18 +120,6 @@ export const POST = async ({ params, request, setHeaders }: RequestEvent) => {
         if (count === 0) {
             console.warn('[api/amber/delete] No matching session found to delete');
             return json({ error: 'Session not found or already deleted' }, { status: 404, headers });
-        }
-
-        // 5. Clean up Calendar events only after the owned session was deleted
-        if (calendarEventIds.size > 0) {
-            try {
-                const gToken = await getGoogleAccessToken(user.id);
-                for (const eventId of calendarEventIds) {
-                    await deleteCalendarEvent(gToken, eventId);
-                }
-            } catch {
-                console.warn('[api/amber/delete] Calendar cleanup warning');
-            }
         }
 
         // 6. Recalculate stones (1 note = 1 stone) to ensure count decrements

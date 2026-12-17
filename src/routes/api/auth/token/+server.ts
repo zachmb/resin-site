@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit'
 import { PUBLIC_SUPABASE_URL } from '$env/static/public'
 import { adminClient } from '$lib/server/auth'
 import { readBoundedJsonResponse } from '$lib/server/requestBody'
+import { loadGoogleRefreshToken } from '$lib/server/googleCredentials'
 
 const MAX_JWT_LENGTH = 8192
 const GOOGLE_TOKEN_TIMEOUT_MS = 8000
@@ -51,20 +52,17 @@ export const GET = async ({ request }) => {
     }
 
     // 3. Retrieve the refresh_token from the user_credentials table
-    const { data: credentials, error: credsError } = await adminClient
-        .from('user_credentials')
-        .select('google_refresh_token')
-        .eq('id', user.id)
-        .maybeSingle()
-
-    if (credsError) {
+    let googleRefreshToken: string | null
+    try {
+        googleRefreshToken = await loadGoogleRefreshToken(user.id)
+    } catch {
         console.error('[Token API] Credential lookup failed');
         return json({
             error: 'Could not fetch Google credentials.'
         }, { status: 500, headers })
     }
 
-    if (!credentials?.google_refresh_token) {
+    if (!googleRefreshToken) {
         console.warn('[Token API] No refresh token found for authenticated user');
         return json({
             error: 'Google refresh token not available. Please sign in again on the website.',
@@ -80,7 +78,7 @@ export const GET = async ({ request }) => {
             client_id: GOOGLE_CLIENT_ID,
             client_secret: GOOGLE_CLIENT_SECRET,
             grant_type: 'refresh_token',
-            refresh_token: credentials.google_refresh_token
+            refresh_token: googleRefreshToken
         }
 
         // Google sometimes requires the original redirect_uri if it was provided during authorization.

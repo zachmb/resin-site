@@ -33,7 +33,10 @@ export const GET: RequestHandler = async ({ url }) => {
     return new Response(html, {
         headers: {
             'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'public, max-age=3600'
+            'Cache-Control': 'public, max-age=3600',
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            'Referrer-Policy': 'no-referrer',
+            'X-Content-Type-Options': 'nosniff'
         }
     });
 };

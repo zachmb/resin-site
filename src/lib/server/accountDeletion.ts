@@ -1,4 +1,6 @@
 import { adminClient } from '$lib/server/auth';
+import { loadGoogleRefreshToken } from '$lib/server/googleCredentials';
+import { deleteCalendarEvent, getGoogleAccessToken } from '$lib/services/amber';
 
 const USER_OWNED_TABLES = [
 	['active_blocks', 'user_id'],
@@ -15,9 +17,6 @@ const USER_OWNED_TABLES = [
 	['focus_automations', 'user_id'],
 	['focus_group_members', 'user_id'],
 	['forest_events', 'user_id'],
-	['mind_map_edges', 'source_user_id'],
-	['mind_map_edges', 'target_user_id'],
-	['mind_map_edges', 'user_id'],
 	['purchased_trees', 'user_id'],
 	['referral_rewards', 'referrer_id'],
 	['referral_rewards', 'referred_user_id'],
@@ -25,6 +24,12 @@ const USER_OWNED_TABLES = [
 	['user_achievements', 'user_id'],
 	['user_apns_tokens', 'user_id'],
 	['user_custom_blocks', 'user_id']
+] as const;
+
+const USER_NOTE_RELATIONSHIP_TABLES = [
+	['mind_map_edges', 'source_user_id'],
+	['mind_map_edges', 'target_user_id'],
+	['mind_map_edges', 'user_id']
 ] as const;
 
 const USER_RELATIONSHIP_TABLES = [
@@ -82,6 +87,8 @@ type CleanupFailure = {
 
 const SELECT_PAGE_SIZE = 1000;
 const DELETE_IN_CHUNK_SIZE = 200;
+const CALENDAR_DELETE_BATCH_SIZE = 10;
+const GOOGLE_REVOKE_TIMEOUT_MS = 8000;
 
 function isMissingSchemaError(error: any) {
 	return error?.code === '42P01' || error?.code === '42703' || error?.code === 'PGRST204';
@@ -210,8 +217,74 @@ async function selectRowsByValues(table: string, columns: string, column: string
 	return { data: rows, error: null };
 }
 
+async function deleteUserCalendarEvents(userId: string, amberSessionIds: string[]) {
+	if (amberSessionIds.length === 0) return;
+
+	const { data: tasks, error } = await selectRowsByValues(
+		'amber_tasks',
+		'calendar_event_id',
+		'session_id',
+		amberSessionIds
+	);
+	if (error) {
+		logCleanupIssue('optional', 'amber_tasks', 'calendar_event_id', error);
+		return;
+	}
+
+	const eventIds = Array.from(new Set(
+		(tasks ?? [])
+			.map((task: { calendar_event_id?: unknown }) => task.calendar_event_id)
+			.filter((eventId: unknown): eventId is string => typeof eventId === 'string' && eventId.length > 0)
+	));
+	if (eventIds.length === 0) return;
+
+	try {
+		const accessToken = await getGoogleAccessToken(userId);
+		for (let index = 0; index < eventIds.length; index += CALENDAR_DELETE_BATCH_SIZE) {
+			const results = await Promise.all(
+				eventIds
+					.slice(index, index + CALENDAR_DELETE_BATCH_SIZE)
+					.map((eventId) => deleteCalendarEvent(accessToken, eventId))
+			);
+			if (results.some((deleted) => !deleted)) {
+				console.warn('[account:delete] Some Google Calendar cleanup failed.');
+			}
+		}
+	} catch (error) {
+		logCleanupIssue('optional', 'google_calendar', 'calendar_event_id', error);
+	}
+}
+
+async function loadGoogleGrantForRevocation(userId: string) {
+	try {
+		return await loadGoogleRefreshToken(userId);
+	} catch {
+		console.warn('[account:delete] Google authorization could not be loaded for revocation.');
+		return null;
+	}
+}
+
+async function revokeGoogleGrant(refreshToken: string | null) {
+	if (!refreshToken) return;
+
+	try {
+		const response = await fetch('https://oauth2.googleapis.com/revoke', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body: new URLSearchParams({ token: refreshToken }),
+			signal: AbortSignal.timeout(GOOGLE_REVOKE_TIMEOUT_MS)
+		});
+		if (!response.ok && response.status !== 400) {
+			console.warn('[account:delete] Google authorization revocation failed.');
+		}
+	} catch {
+		console.warn('[account:delete] Google authorization revocation failed.');
+	}
+}
+
 export async function deleteAccountData(userId: string) {
 	const requiredCleanupFailures: CleanupFailure[] = [];
+	const googleRefreshToken = await loadGoogleGrantForRevocation(userId);
 
 	const { data: ownedGroups, error: groupLookupError } = await selectRowsByEquality(
 		'focus_groups',
@@ -279,12 +352,33 @@ export async function deleteAccountData(userId: string) {
 	}
 
 	const amberSessionIds = (amberSessions ?? []).map((session: { id: string }) => session.id);
+	const noteRelationshipCleanupResults = await deleteRowsInParallel(
+		USER_NOTE_RELATIONSHIP_TABLES,
+		userId,
+		deleteRowsByUserId
+	);
+	requiredCleanupFailures.push(...failuresFromSettled(noteRelationshipCleanupResults));
+
 	if (amberSessionIds.length > 0) {
+		await deleteUserCalendarEvents(userId, amberSessionIds);
 		const taskDeleteError = await deleteRowsByValues('amber_tasks', 'session_id', amberSessionIds);
 		if (taskDeleteError) {
 			requiredCleanupFailures.push(taskDeleteError);
 		}
 	}
+
+	// Remove collaboration rows before their parent notes, groups, and boards.
+	// In particular, shared_notes can reference amber_sessions, so deleting the
+	// session first can fail and leave an account that the user asked to erase.
+	const optionalSchemaCleanupResults = [
+		...(await deleteRowsInParallel(OPTIONAL_USER_CHILD_TABLES, userId, deleteOptionalRowsByUserId)),
+		...(await deleteRowsInParallel(
+			OPTIONAL_COLLABORATION_CHILD_TABLES,
+			userId,
+			deleteOptionalRowsByUserId
+		))
+	];
+	requiredCleanupFailures.push(...failuresFromSettled(optionalSchemaCleanupResults));
 
 	const requiredCleanupResults = [
 		...(await deleteRowsByValuesInParallel([['group_session_participants', 'session_id']] as const, ownedGroupFocusSessionIds)),
@@ -303,29 +397,22 @@ export async function deleteAccountData(userId: string) {
 	const noteGroupError = await deleteRowsByUserId('note_groups', 'user_id', userId);
 	if (noteGroupError) requiredCleanupFailures.push(noteGroupError);
 
-	await Promise.allSettled([
-		...(await deleteRowsInParallel(OPTIONAL_USER_CHILD_TABLES, userId, deleteOptionalRowsByUserId)),
-		...(await deleteRowsInParallel(
-			OPTIONAL_COLLABORATION_CHILD_TABLES,
-			userId,
-			deleteOptionalRowsByUserId
-		)),
-		...(await deleteRowsInParallel(
-			OPTIONAL_COLLABORATION_PARENT_TABLES,
-			userId,
-			deleteOptionalRowsByUserId
-		))
-	]);
+	const optionalParentCleanupResults = await deleteRowsInParallel(
+		OPTIONAL_COLLABORATION_PARENT_TABLES,
+		userId,
+		deleteOptionalRowsByUserId
+	);
+	requiredCleanupFailures.push(...failuresFromSettled(optionalParentCleanupResults));
 
 	const profileError = await deleteRowsByUserId('profiles', 'id', userId);
 	if (profileError) requiredCleanupFailures.push(profileError);
 
-	return requiredCleanupFailures;
+	return { requiredCleanupFailures, googleRefreshToken };
 }
 
 export async function deleteUserAccount(userId: string) {
-	const cleanupFailures = await deleteAccountData(userId);
-	if (cleanupFailures.length > 0) {
+	const { requiredCleanupFailures, googleRefreshToken } = await deleteAccountData(userId);
+	if (requiredCleanupFailures.length > 0) {
 		console.warn('[account:delete] Required cleanup failed; auth user was not deleted.');
 		return {
 			error: new Error('Required account cleanup failed. Auth user was not deleted.')
@@ -333,5 +420,6 @@ export async function deleteUserAccount(userId: string) {
 	}
 
 	const { error } = await adminClient.auth.admin.deleteUser(userId);
+	if (!error) await revokeGoogleGrant(googleRefreshToken);
 	return { error };
 }

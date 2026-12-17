@@ -17,7 +17,7 @@
 	];
 
 	const why = [
-		{ icon: Lock, title: 'Private by default', copy: 'Resin only blocks the sites you picked. It never reads your pages, forms, passwords, or history.' },
+		{ icon: Lock, title: 'Private by default', copy: 'Resin blocks your configured distractions during focus sessions. It never stores the pages you visit, forms, passwords, or history.' },
 		{ icon: Activity, title: 'Always shows its status', copy: 'The popup tells you if blocking is on: Protected, Waiting, Needs setup, or Catching up.' },
 		{ icon: ShieldCheck, title: 'Blocks the smart way', copy: 'Chrome blocks the sites during your session, so a bored click cannot pull you away.' },
 		{ icon: Smartphone, title: 'Works with your phone', copy: 'Block sites on your laptop while you use Resin on your phone. One setup, both places.' },

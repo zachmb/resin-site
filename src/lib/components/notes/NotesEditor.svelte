@@ -169,6 +169,22 @@
         }
     };
 
+    const handleDeleteResult = async (result: any, successMessage: string) => {
+        if (result.type !== "success" || !result.data?.success) {
+            showToast(result.data?.error || "Failed to delete note.");
+            return;
+        }
+
+        const deletedId = result.data.deletedId || activeNote?.id;
+        if (deletedId) {
+            clearDraft(deletedId);
+            onDeleteNote?.(deletedId);
+        }
+        showToast(successMessage);
+        clearCache();
+        await invalidateAll();
+    };
+
     const autoSave = (content: string) => {
         if (!activeNote) return;
         // Update draft in parent immediately regardless of ID (handles 'mock')
@@ -537,10 +553,8 @@
                                 bind:this={deleteScheduledFormRef}
                                 class="contents"
                                 use:enhance={() => {
-                                    return async () => {
-                                        showToast("Plan deleted");
-                                        clearCache();
-                                        await invalidateAll();
+                                    return async ({ result }) => {
+                                        await handleDeleteResult(result, "Plan deleted");
                                     };
                                 }}
                             >
@@ -678,10 +692,8 @@
                                 bind:this={deleteDraftFormRef}
                                 class="contents"
                                 use:enhance={() => {
-                                    return async () => {
-                                        showToast("Note deleted");
-                                        clearCache();
-                                        await invalidateAll();
+                                    return async ({ result }) => {
+                                        await handleDeleteResult(result, "Note deleted");
                                     };
                                 }}
                             >

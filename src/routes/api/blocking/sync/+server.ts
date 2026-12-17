@@ -10,6 +10,7 @@
  * Body: {
  *   email: string,
  *   api_key: string,
+ *   signed_transaction: string,
  *   release_stale_ios_sessions?: boolean,
  *   release_all_ios_sessions?: boolean,
  *   sessions: Array<{ id, title?, start_time, end_time, is_active?, status? }>
@@ -21,6 +22,7 @@ import type { RequestHandler } from './$types';
 import { adminClient, isValidResinSyncKey, normalizeEmail, resolveExistingUserIdByEmail, userHasProAccess } from '$lib/server/auth';
 import { getUserBlockedDomains } from '$lib/server/blockingDomains';
 import { readBoundedJsonBody, RequestBodyError } from '$lib/server/requestBody';
+import { appAccountTokenForEmail, verifyProEntitlement } from '$lib/server/storekit';
 
 interface IncomingSession {
 	id: string;
@@ -29,6 +31,7 @@ interface IncomingSession {
 	end_time: string;
 	is_active?: boolean;
 	status?: string;
+	device_scheduled?: boolean;
 }
 
 interface OutgoingSession {
@@ -48,6 +51,7 @@ const MAX_TITLE_LENGTH = 120;
 const MAX_REQUEST_BODY_LENGTH = 64_000;
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const APNS_TOKEN_RE = /^[a-f0-9]{64}$/i;
 const ALLOWED_STATUSES = new Set(['active', 'scheduled', 'completed', 'canceled']);
 const NO_STORE_HEADERS = {
 	'Cache-Control': 'no-store, max-age=0',
@@ -75,7 +79,6 @@ async function deactivateStaleIOSRows(userId: string, incomingIds: string[], now
 		})
 		.eq('user_id', userId)
 		.eq('is_active', true)
-		.eq('device_scheduled', true)
 		.eq('created_by', 'ios')
 		.lte('start_time', nowIso)
 		.gt('end_time', nowIso);
@@ -86,10 +89,10 @@ async function deactivateStaleIOSRows(userId: string, incomingIds: string[], now
 
 	const { error } = await query;
 	if (error) {
-		// Older deployments may not have device_scheduled/updated_at yet. Sync
-		// must still succeed; stale cleanup will activate once the migration lands.
-		console.error('[blocking/sync] stale iOS session cleanup skipped');
+		console.error('[blocking/sync] stale iOS session cleanup failed');
+		return false;
 	}
+	return true;
 }
 
 async function deactivateAllIOSRows(userId: string, nowIso: string) {
@@ -102,7 +105,6 @@ async function deactivateAllIOSRows(userId: string, nowIso: string) {
 		})
 		.eq('user_id', userId)
 		.eq('is_active', true)
-		.eq('device_scheduled', true)
 		.eq('created_by', 'ios');
 
 	if (error) {
@@ -112,7 +114,7 @@ async function deactivateAllIOSRows(userId: string, nowIso: string) {
 	return true;
 }
 
-async function getActiveSessions(userId: string, nowIso: string): Promise<OutgoingSession[]> {
+async function getActiveSessions(userId: string, nowIso: string): Promise<OutgoingSession[] | null> {
 	const { data: activeSessions, error } = await adminClient
 		.from('blocking_sessions')
 		.select('id, title, start_time, end_time, is_active, device_scheduled')
@@ -125,7 +127,7 @@ async function getActiveSessions(userId: string, nowIso: string): Promise<Outgoi
 
 	if (error) {
 		console.error('[blocking/sync] active session lookup failed');
-		return [];
+		return null;
 	}
 
 	return (activeSessions ?? []).map((session) => ({
@@ -138,7 +140,8 @@ async function getActiveSessions(userId: string, nowIso: string): Promise<Outgoi
 	}));
 }
 
-async function markIOSDevicesSeenForActiveSync(userId: string, syncedRows: Array<{ is_active: boolean; start_time: string; end_time: string }>, nowIso: string) {
+async function markIOSDeviceSeenForActiveSync(userId: string, deviceToken: string | null, syncedRows: Array<{ is_active: boolean; start_time: string; end_time: string }>, nowIso: string) {
+    if (!deviceToken) return;
 	const hasCurrentActiveIOSSession = syncedRows.some((row) =>
 		row.is_active &&
 		row.start_time <= nowIso &&
@@ -154,6 +157,7 @@ async function markIOSDevicesSeenForActiveSync(userId: string, syncedRows: Array
 			updated_at: nowIso
 		})
 		.eq('user_id', userId)
+		.eq('token', deviceToken)
 		.eq('device_type', 'ios')
 		.eq('is_active', true);
 	if (error) {
@@ -165,6 +169,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	let body: {
 		email?: string;
 		api_key?: string;
+		signed_transaction?: string;
+		device_token?: string;
 		sessions?: IncomingSession[];
 		release_stale_ios_sessions?: boolean;
 		release_all_ios_sessions?: boolean;
@@ -178,7 +184,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		}, { status, headers: NO_STORE_HEADERS });
 	}
 
-	const { email, api_key, sessions } = body;
+	const { email, api_key, signed_transaction, sessions } = body;
+	const deviceToken = typeof body.device_token === 'string' ? body.device_token.trim().toLowerCase() : null;
 	const releaseStaleIOSSessionRows = body.release_stale_ios_sessions === true;
 	const releaseAllIOSSessionRows = body.release_all_ios_sessions === true;
 
@@ -189,10 +196,36 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!normalizedEmail) {
 		return json({ error: 'Valid email required' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
+	if (deviceToken && !APNS_TOKEN_RE.test(deviceToken)) {
+		return json({ error: 'Invalid device token' }, { status: 400, headers: NO_STORE_HEADERS });
+	}
 
-	const userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	// Verify account-bound proof before the email lookup so possession of the
+	// embedded sync key alone cannot reveal whether someone has a Resin account.
+	const entitlement = await verifyProEntitlement(
+		signed_transaction,
+		appAccountTokenForEmail(normalizedEmail)
+	);
+	const hasAccountBoundReleaseProof = entitlement.reason === 'expired' || entitlement.reason === 'revoked';
+	if (!entitlement.verified && !(releaseAllIOSSessionRows && hasAccountBoundReleaseProof)) {
+		return json({
+			error: 'Pro required',
+			code: 'PRO_REQUIRED',
+			message: 'Blocking sync requires a verified, account-bound Resin Pro subscription.'
+		}, { status: 402, headers: NO_STORE_HEADERS });
+	}
+
+	let userId: string | null;
+	try {
+		userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	} catch {
+		return json({ error: 'Failed to resolve account' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
 	if (!userId) {
-		return json({ synced: 0, blocked_domains: [], active_sessions: [] }, { headers: NO_STORE_HEADERS });
+		return json({
+			error: 'No Resin web account exists for this email',
+			code: 'ACCOUNT_NOT_FOUND'
+		}, { status: 404, headers: NO_STORE_HEADERS });
 	}
 
 	const list = Array.isArray(sessions) ? sessions : [];
@@ -224,7 +257,12 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	// Read back the user's merged custom/legacy blocked domains so iOS can
 	// display the same protection list the web app and extension enforce.
-	const blocked_domains = await getUserBlockedDomains(userId);
+	let blocked_domains: string[];
+	try {
+		blocked_domains = await getUserBlockedDomains(userId);
+	} catch {
+		return json({ error: 'Failed to load blocked domains' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
 
 	const rows = list
 		.map((s) => {
@@ -240,7 +278,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			const status = typeof s.status === 'string' && ALLOWED_STATUSES.has(s.status)
 				? s.status
 				: 'active';
-			const isActive = s.is_active ?? (status === 'active' || status === 'scheduled');
+			const isActiveStatus = status === 'active' || status === 'scheduled';
+			const isActive = isActiveStatus && (s.is_active ?? true);
 			return {
 				id: s.id,
 				user_id: userId,
@@ -249,26 +288,38 @@ export const POST: RequestHandler = async ({ request }) => {
 				end_time: end.toISOString(),
 				status,
 				is_active: isActive,
-				device_scheduled: isActive, // iOS schedules enforcement locally only for active/scheduled windows
+				device_scheduled: isActive && s.device_scheduled === true,
 				created_by: 'ios',
 				updated_at: nowIso
 			};
 		})
 		.filter((s): s is NonNullable<typeof s> => s !== null);
+	if (rows.length !== list.length) {
+		return json({ error: 'One or more sessions are invalid' }, { status: 400, headers: NO_STORE_HEADERS });
+	}
 
 	const incomingIds = rows.map((row) => row.id);
-	if (releaseStaleIOSSessionRows && !releaseAllIOSSessionRows) {
-		await deactivateStaleIOSRows(userId, incomingIds, nowIso);
+	if (new Set(incomingIds).size !== incomingIds.length) {
+		return json({ error: 'Duplicate session IDs are not allowed' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
 
 	if (rows.length === 0) {
+		if (releaseStaleIOSSessionRows && !releaseAllIOSSessionRows) {
+			const released = await deactivateStaleIOSRows(userId, incomingIds, nowIso);
+			if (!released) {
+				return json({ error: 'Failed to release stale sessions' }, { status: 500, headers: NO_STORE_HEADERS });
+			}
+		}
 		const active_sessions = await getActiveSessions(userId, nowIso);
+		if (!active_sessions) {
+			return json({ error: 'Failed to load active sessions' }, { status: 500, headers: NO_STORE_HEADERS });
+		}
 		return json({ synced: 0, blocked_domains, active_sessions }, { headers: NO_STORE_HEADERS });
 	}
 
 	const { data: existingRows, error: existingError } = await adminClient
 		.from('blocking_sessions')
-		.select('id, user_id')
+		.select('id, user_id, created_by')
 		.in('id', incomingIds);
 	if (existingError) {
 		console.error('[blocking/sync] ownership check failed');
@@ -277,6 +328,10 @@ export const POST: RequestHandler = async ({ request }) => {
 	const foreignSession = existingRows?.find((row) => row.user_id !== userId);
 	if (foreignSession) {
 		return json({ error: 'Session conflict' }, { status: 409, headers: NO_STORE_HEADERS });
+	}
+	const nonIOSSession = existingRows?.find((row) => row.created_by !== 'ios');
+	if (nonIOSSession) {
+		return json({ error: 'Session source conflict' }, { status: 409, headers: NO_STORE_HEADERS });
 	}
 
 	const existingIds = new Set((existingRows ?? []).map((row) => row.id));
@@ -291,18 +346,11 @@ export const POST: RequestHandler = async ({ request }) => {
 			.select('id');
 
 		if (error) {
-			// Gracefully retry without optional columns that may not exist in the schema.
-			console.error('[blocking/sync] insert failed, retrying minimal');
-			const minimal = newRows.map(({ device_scheduled: _d, created_by: _c, updated_at: _u, ...rest }) => rest);
-			const { data: fallback, error: fallbackError } = await adminClient
-				.from('blocking_sessions')
-				.insert(minimal)
-				.select('id');
-			if (fallbackError) {
-				console.error('[blocking/sync] minimal insert failed');
-				return json({ error: 'Failed to sync sessions' }, { status: 500, headers: NO_STORE_HEADERS });
-			}
-			synced += fallback?.length ?? 0;
+			console.error('[blocking/sync] insert failed');
+			return json({
+				error: 'Failed to sync sessions',
+				code: 'SYNC_SCHEMA_UNAVAILABLE'
+			}, { status: 503, headers: NO_STORE_HEADERS });
 		} else {
 			synced += inserted?.length ?? newRows.length;
 		}
@@ -315,6 +363,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			.update(updates)
 			.eq('id', id)
 			.eq('user_id', userId)
+			.eq('created_by', 'ios')
 			.select('id')
 			.maybeSingle();
 
@@ -325,7 +374,16 @@ export const POST: RequestHandler = async ({ request }) => {
 		if (updated) synced += 1;
 	}
 
-	await markIOSDevicesSeenForActiveSync(userId, rows, nowIso);
+	if (releaseStaleIOSSessionRows && !releaseAllIOSSessionRows) {
+		const released = await deactivateStaleIOSRows(userId, incomingIds, nowIso);
+		if (!released) {
+			return json({ error: 'Failed to release stale sessions' }, { status: 500, headers: NO_STORE_HEADERS });
+		}
+	}
+	await markIOSDeviceSeenForActiveSync(userId, deviceToken, rows, nowIso);
 	const active_sessions = await getActiveSessions(userId, nowIso);
+	if (!active_sessions) {
+		return json({ error: 'Failed to load active sessions' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
 	return json({ synced, blocked_domains, active_sessions }, { headers: NO_STORE_HEADERS });
 };

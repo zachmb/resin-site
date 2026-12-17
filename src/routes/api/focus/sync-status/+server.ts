@@ -54,8 +54,7 @@ export const GET: RequestHandler = async ({ url, locals: { getAuthenticatedSupab
         (Number.isFinite(endMs) && endMs < now)
     );
     const deviceScheduled = sessionData.device_scheduled === true;
-    const recentDeviceCutoff = new Date(now - RECENT_DEVICE_CONFIRMATION_MS).toISOString();
-    const extensionConfirmationCutoff = new Date(Math.max(
+    const confirmationCutoff = new Date(Math.max(
         now - RECENT_DEVICE_CONFIRMATION_MS,
         Number.isFinite(startMs) ? startMs : 0
     )).toISOString();
@@ -65,14 +64,14 @@ export const GET: RequestHandler = async ({ url, locals: { getAuthenticatedSupab
         .eq('user_id', session.user.id)
         .eq('device_type', 'ios')
         .eq('is_active', true)
-        .gte('last_used_at', recentDeviceCutoff);
+        .gte('last_used_at', confirmationCutoff);
     const { count: recentExtensionDeviceCount, error: recentExtensionDeviceError } = await supabase
         .from('device_tokens')
         .select('id', { count: 'exact', head: true })
         .eq('user_id', session.user.id)
         .eq('device_type', 'extension')
         .eq('is_active', true)
-        .gte('last_used_at', extensionConfirmationCutoff);
+        .gte('last_used_at', confirmationCutoff);
     const recentDeviceError = recentIOSDeviceError || recentExtensionDeviceError;
     const hasRecentIOSDevice = (recentIOSDeviceCount || 0) > 0;
     const hasRecentExtensionDevice = (recentExtensionDeviceCount || 0) > 0;

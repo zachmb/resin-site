@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit'
 import type { RequestEvent } from '@sveltejs/kit'
 import { readBoundedJsonBody, readBoundedJsonResponse, RequestBodyError } from '$lib/server/requestBody'
 import { adminClient } from '$lib/server/auth'
+import { storeGoogleRefreshToken } from '$lib/server/googleCredentials'
 
 const MAX_JWT_LENGTH = 8192
 const MAX_REQUEST_BODY_LENGTH = 16_000
@@ -122,11 +123,7 @@ export const POST = async ({ request, setHeaders }: RequestEvent) => {
     }
 
     // 4. Upsert to user_credentials
-    const { error: upsertError } = await adminClient.from('user_credentials').upsert({
-        id: user.id,
-        google_refresh_token: safeRefreshToken,
-        updated_at: new Date().toISOString()
-    })
+    const { error: upsertError } = await storeGoogleRefreshToken(user.id, safeRefreshToken)
 
     if (upsertError) {
         console.error('[save-credentials] Credential storage failed')

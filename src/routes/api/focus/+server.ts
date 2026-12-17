@@ -3,23 +3,21 @@ import { isPermanentAPNsTokenFailure, sendPushWithResult } from '$lib/services/a
 import type { RequestEvent } from '@sveltejs/kit';
 import { browserCorsHeaders, browserCorsOptions } from '$lib/server/browserCors';
 import { readBoundedJsonBody, RequestBodyError } from '$lib/server/requestBody';
-import { adminClient } from '$lib/server/auth';
+import { adminClient, userHasProAccess } from '$lib/server/auth';
 
 const MIN_FOCUS_MINUTES = 1;
 const MAX_FOCUS_MINUTES = 480;
+const MAX_SCHEDULE_AHEAD_MS = 8 * 24 * 60 * 60 * 1000;
+const MAX_START_PAST_MS = 5 * 60 * 1000;
 const MAX_TITLE_LENGTH = 120;
 const MAX_REQUEST_BODY_LENGTH = 8_000;
 const MAX_FOCUS_PUSH_DEVICE_TOKENS = 200;
 const ACTIVE_DEVICE_WINDOW_MS = 10 * 60 * 1000;
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RFC3339_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/i;
 const MAX_JWT_LENGTH = 8192;
 const JWT_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const NO_STORE_HEADERS = {
-    'Cache-Control': 'no-store, max-age=0',
-    Pragma: 'no-cache'
-};
-
 function responseHeaders(request: Request): HeadersInit {
     return browserCorsHeaders(request);
 }
@@ -53,6 +51,13 @@ export const POST = async ({ request, locals }: RequestEvent) => {
     if (!user) {
         return json({ error: 'Unauthorized' }, { status: 401, headers });
     }
+    if (!(await userHasProAccess(user.id))) {
+        return json({
+            error: 'Pro required',
+            code: 'PRO_REQUIRED',
+            message: 'Web and extension focus sessions require Resin Pro. The iPhone app stays free.'
+        }, { status: 402, headers });
+    }
 
     // 2. Parse body
     let body: {
@@ -72,6 +77,7 @@ export const POST = async ({ request, locals }: RequestEvent) => {
 
     const { title, durationMinutes, startTime, groupId } = body;
     const safeTitle = sanitizeFocusTitle(title);
+    const safeStartTime = typeof startTime === 'string' ? startTime.trim() : '';
     const safeGroupId = typeof groupId === 'string' ? groupId.trim() : '';
 
     if (!safeTitle || !durationMinutes) {
@@ -79,20 +85,37 @@ export const POST = async ({ request, locals }: RequestEvent) => {
     }
     if (
         !Number.isFinite(durationMinutes) ||
+        !Number.isInteger(durationMinutes) ||
         durationMinutes < MIN_FOCUS_MINUTES ||
         durationMinutes > MAX_FOCUS_MINUTES
     ) {
         return json({ error: `durationMinutes must be between ${MIN_FOCUS_MINUTES} and ${MAX_FOCUS_MINUTES}` }, { status: 400, headers });
     }
 
-    const start = startTime ? new Date(startTime) : new Date();
+    if (startTime !== undefined && (!safeStartTime || !RFC3339_TIMESTAMP_RE.test(safeStartTime))) {
+        return json({ error: 'startTime must be RFC3339 with a timezone' }, { status: 400, headers });
+    }
+    if (groupId !== undefined && typeof groupId !== 'string') {
+        return json({ error: 'Invalid group id' }, { status: 400, headers });
+    }
+    const now = new Date();
+    const start = safeStartTime ? new Date(safeStartTime) : now;
     if (!Number.isFinite(start.getTime())) {
         return json({ error: 'Invalid startTime' }, { status: 400, headers });
+    }
+    if (start.getTime() < now.getTime() - MAX_START_PAST_MS) {
+        return json({ error: 'startTime cannot be more than 5 minutes in the past' }, { status: 400, headers });
+    }
+    if (start.getTime() > now.getTime() + MAX_SCHEDULE_AHEAD_MS) {
+        return json({ error: 'startTime must be within the next 8 days' }, { status: 400, headers });
     }
     if (safeGroupId && !UUID_RE.test(safeGroupId)) {
         return json({ error: 'Invalid group id' }, { status: 400, headers });
     }
     const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+    if (end <= now) {
+        return json({ error: 'Focus session has already ended' }, { status: 400, headers });
+    }
     const sessionId = crypto.randomUUID();
 
     // The service-role client bypasses RLS, so membership must be checked.
@@ -128,9 +151,28 @@ export const POST = async ({ request, locals }: RequestEvent) => {
             .limit(MAX_FOCUS_PUSH_DEVICE_TOKENS + 1);
         if (devicesError) {
             console.error('[api/focus] Device lookup failed');
+            return json({
+                error: 'Could not verify registered devices. Please retry before starting focus.',
+                recoverable: true
+            }, { status: 503, headers });
         }
         if ((devices?.length ?? 0) > MAX_FOCUS_PUSH_DEVICE_TOKENS) {
             return json({ error: 'Too many device tokens to notify at once' }, { status: 413, headers });
+        }
+
+        const { count: recentUserExtensionDeviceCount, error: extensionDeviceError } = await adminClient
+            .from('device_tokens')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', user.id)
+            .eq('device_type', 'extension')
+            .eq('is_active', true)
+            .gte('last_used_at', new Date(Date.now() - ACTIVE_DEVICE_WINDOW_MS).toISOString());
+        if (extensionDeviceError) {
+            console.error('[api/focus] Extension device lookup failed');
+            return json({
+                error: 'Could not verify extension protection. Please retry before starting focus.',
+                recoverable: true
+            }, { status: 503, headers });
         }
 
         // 3. Insert only the caller's blocking session. Other group members
@@ -154,19 +196,7 @@ export const POST = async ({ request, locals }: RequestEvent) => {
         if (!primarySession) throw new Error('Focus session not created');
         const sessionsByUserId = new Map(insertedSessions.map(session => [session.user_id, session]));
 
-        // 5. Check whether the caller also has a recently active extension.
-        const { count: recentUserExtensionDeviceCount, error: extensionDeviceError } = await adminClient
-            .from('device_tokens')
-            .select('id', { count: 'exact', head: true })
-            .eq('user_id', user.id)
-            .eq('device_type', 'extension')
-            .eq('is_active', true)
-            .gte('last_used_at', new Date(Date.now() - ACTIVE_DEVICE_WINDOW_MS).toISOString());
-        if (extensionDeviceError) {
-            console.error('[api/focus] Extension device lookup failed');
-        }
-
-        // 6. Send silent push notification to iOS devices
+        // 5. Send silent push notification to iOS devices
         // This will trigger the blocking session to activate on the device immediately
         let notificationsSent = 0;
         if (devices && devices.length > 0) {

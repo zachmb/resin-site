@@ -18,22 +18,35 @@
  * }
  */
 
-import { SignJWT, jwtVerify } from 'https://esm.sh/jose@5.1.0'
+import { SignJWT } from 'https://esm.sh/jose@5.1.0'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
 // Retrieve the shared secret from Supabase environment
 // This secret is used to sign the JWT
-const timeSecretKey = Deno.env.get('RESIN_TIME_SECRET')!
+const timeSecretKey = Deno.env.get('RESIN_TIME_SECRET')
 
 async function handler(req: Request): Promise<Response> {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
+  }
+  if (req.method !== 'GET') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'GET, OPTIONS', ...corsHeaders } }
+    )
+  }
+  if (!timeSecretKey || timeSecretKey.length < 32) {
+    console.error('[server-time] RESIN_TIME_SECRET is missing or too short')
+    return new Response(
+      JSON.stringify({ error: 'Service unavailable' }),
+      { status: 503, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+    )
   }
 
   try {
@@ -50,7 +63,7 @@ async function handler(req: Request): Promise<Response> {
     const jwt = await new SignJWT({
       server_time: now.toISOString(),
       timestamp_ms: now.getTime(),
-      nonce: Math.random().toString(36).substring(7),  // Prevent replay
+      nonce: crypto.randomUUID(),  // Prevent replay
     })
       .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
       .setIssuedAt(nowSeconds)

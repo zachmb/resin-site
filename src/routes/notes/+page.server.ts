@@ -1,12 +1,37 @@
 import { redirect, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { runActivationPipeline } from '$lib/services/amber';
+import { deleteCalendarEvent, getGoogleAccessToken, runActivationPipeline } from '$lib/services/amber';
 import { syncStonesFromNotes, recordDailyActivity } from '$lib/services/gamification';
 import { userHasProAccess } from '$lib/server/auth';
 
 const MAX_NOTES_PAGE_NOTES = 500;
+const MAX_NOTE_CONTENT_CHARS = 20_000;
+const MAX_NOTE_TITLE_CHARS = 120;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const parseNoteInput = (data: FormData, contentField = 'content') => {
+    const content = data.get(contentField);
+    const rawTitle = data.get('title');
+
+    if (typeof content !== 'string') {
+        return { error: 'Note content is required' } as const;
+    }
+    if (content.length > MAX_NOTE_CONTENT_CHARS) {
+        return { error: `Note content must be ${MAX_NOTE_CONTENT_CHARS.toLocaleString()} characters or fewer` } as const;
+    }
+    if (rawTitle !== null && typeof rawTitle !== 'string') {
+        return { error: 'Invalid note title' } as const;
+    }
+    if (rawTitle && rawTitle.length > MAX_NOTE_TITLE_CHARS) {
+        return { error: `Note title must be ${MAX_NOTE_TITLE_CHARS} characters or fewer` } as const;
+    }
+
+    const providedTitle = rawTitle
+        ? rawTitle.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
+        : '';
+    return { content, providedTitle } as const;
+};
 
 const extractTitle = (content: string) => {
     if (!content || !content.trim()) return null;
@@ -42,6 +67,51 @@ const logDbIssue = (scope: string, error: any) => {
         name: error?.name,
         hasMessage: Boolean(error?.message)
     });
+};
+
+const removePlanProtection = async (
+    supabase: any,
+    userId: string,
+    sessionId: string
+) => {
+    const { error: blockingError } = await supabase
+        .from('blocking_sessions')
+        .delete()
+        .eq('id', sessionId)
+        .eq('user_id', userId);
+    if (blockingError) throw blockingError;
+
+    const { error: activeBlockError } = await supabase
+        .from('active_blocks')
+        .update({ cancelled_by_user_at: new Date().toISOString() })
+        .eq('session_id', sessionId)
+        .eq('user_id', userId)
+        .is('cancelled_by_user_at', null);
+    if (activeBlockError) throw activeBlockError;
+};
+
+const removePlanSideEffects = async (
+    supabase: any,
+    userId: string,
+    sessionId: string,
+    tasks: any[]
+) => {
+    await removePlanProtection(supabase, userId, sessionId);
+
+    const calendarEventIds = Array.from(new Set(
+        tasks
+            .map((task: any) => task.calendar_event_id)
+            .filter((eventId: unknown): eventId is string => typeof eventId === 'string' && eventId.length > 0)
+    ));
+    if (calendarEventIds.length === 0) return;
+
+    const accessToken = await getGoogleAccessToken(userId);
+    const deletionResults = await Promise.all(
+        calendarEventIds.map((eventId) => deleteCalendarEvent(accessToken, eventId))
+    );
+    if (deletionResults.some((deleted) => !deleted)) {
+        throw new Error('Calendar event deletion failed');
+    }
 };
 
 const hasAcceptedFriendship = async (supabase: any, userId: string, friendId: string) => {
@@ -109,10 +179,14 @@ const updateNoteRow = async (supabase: any, row: { id: string; user_id: string; 
         .eq('user_id', row.user_id)
         .single();
 
-    // Update amber_sessions with raw_text and display_title
     const updateResult = await supabase
         .from('amber_sessions')
-        .update({ raw_text: row.content, display_title: row.title, updated_at: now })
+        .update({
+            raw_text: row.content,
+            display_title: row.title,
+            updated_at: now,
+            source_updated_at: now
+        })
         .eq('id', row.id)
         .eq('user_id', row.user_id)
         .select('id');
@@ -270,11 +344,12 @@ export const actions: Actions = {
         const userId = user.id;
 
         const data = await request.formData();
-        const id = data.get('id') as string;
-        const content = data.get('content') as string;
-        const providedTitle = (data.get('title') as string)?.trim();
+        const id = data.get('id');
+        const noteInput = parseNoteInput(data);
 
-        if (id === 'mock') return { success: false, error: 'Cannot autosave a mock note' };
+        if (typeof id !== 'string' || !UUID_RE.test(id)) return fail(400, { error: 'Invalid note ID' });
+        if ('error' in noteInput) return fail(400, { error: noteInput.error });
+        const { content, providedTitle } = noteInput;
 
         // Use provided title if available, otherwise extract from content
         const title = providedTitle || extractTitle(content) || '';
@@ -307,9 +382,13 @@ export const actions: Actions = {
         const userId = user.id;
 
         const data = await request.formData();
-        const id = data.get('id') as string;
-        const content = data.get('content') as string;
-        const providedTitle = (data.get('title') as string)?.trim();
+        const id = data.get('id');
+        const noteInput = parseNoteInput(data);
+
+        if (id !== null && typeof id !== 'string') return fail(400, { error: 'Invalid note ID' });
+        if (id && id !== 'mock' && !UUID_RE.test(id)) return fail(400, { error: 'Invalid note ID' });
+        if ('error' in noteInput) return fail(400, { error: noteInput.error });
+        const { content, providedTitle } = noteInput;
 
         // Use provided title if available, otherwise extract from content
         const title = providedTitle || extractTitle(content);
@@ -381,7 +460,35 @@ export const actions: Actions = {
         const userId = user.id;
 
         const data = await request.formData();
-        const id = data.get('id') as string;
+        const id = data.get('id');
+
+        if (typeof id !== 'string' || !UUID_RE.test(id)) return fail(400, { error: 'Invalid note ID' });
+
+        const { data: note, error: lookupError } = await supabase
+            .from('amber_sessions')
+            .select('id, amber_tasks(calendar_event_id)')
+            .eq('id', id)
+            .eq('user_id', userId)
+            .maybeSingle();
+        if (lookupError) {
+            logDbIssue('[deleteNote] Lookup failed', lookupError);
+            return fail(500, { error: 'Could not delete note' });
+        }
+        if (!note) {
+            return fail(403, { error: 'Could not delete note. Check your permissions.', code: 'RLS_SILENT_FAILURE' });
+        }
+
+        try {
+            await removePlanSideEffects(
+                supabase,
+                userId,
+                id,
+                Array.isArray(note.amber_tasks) ? note.amber_tasks : []
+            );
+        } catch (cleanupError) {
+            logDbIssue('[deleteNote] Plan cleanup failed', cleanupError);
+            return fail(502, { error: 'Could not remove this plan from browser protection and Google Calendar. Please try again.' });
+        }
 
         const { count, error } = await supabase
             .from('amber_sessions')
@@ -418,8 +525,9 @@ export const actions: Actions = {
         }
 
         const data = await request.formData();
-        const content = data.get('noteContent') as string;
-        const providedTitle = (data.get('title') as string)?.trim();
+        const noteInput = parseNoteInput(data, 'noteContent');
+        if ('error' in noteInput) return fail(400, { error: noteInput.error });
+        const { content, providedTitle } = noteInput;
         const timezone = data.get('timezone')?.toString().slice(0, 64) || 'UTC';
 
         if (!content || !content.trim()) return fail(400, { error: 'Note content cannot be empty' });
@@ -427,7 +535,11 @@ export const actions: Actions = {
         // Save the note first to ensure we have a session record
         // Use provided title if available, otherwise extract from content
         const title = providedTitle || extractTitle(content);
-        let sessionId = data.get('id') as string;
+        const rawSessionId = data.get('id');
+        if (rawSessionId !== null && typeof rawSessionId !== 'string') {
+            return fail(400, { error: 'Invalid note ID' });
+        }
+        let sessionId = rawSessionId || '';
 
         if (!sessionId || sessionId === 'mock') {
             const { data: newNote, error } = await insertNote(supabase, {
@@ -438,27 +550,33 @@ export const actions: Actions = {
             });
             if (error || !newNote) return fail(500, { error: 'Could not save note before activation' });
             sessionId = newNote.id;
-        } else {
-            // Update existing
-            const { error: updateError } = await updateNoteRow(supabase, {
-                id: sessionId,
-                user_id: userId,
-                title: title || '',
-                content
-            });
-            if (updateError) return fail(500, { error: 'Could not save note before activation' });
+        } else if (!UUID_RE.test(sessionId)) {
+            return fail(400, { error: 'Invalid note ID' });
         }
 
         try {
-            // Update amber_sessions entry with 'processing' status
-            // This gives immediate visual feedback on the amber page while AI runs
-            await supabase.from('amber_sessions').update({
-                status: 'processing',
-                intensity: 0.5,
-                updated_at: new Date().toISOString()
-            })
-            .eq('id', sessionId)
-            .eq('user_id', userId);
+            const { data: claimedSession, error: claimError } = await supabase
+                .from('amber_sessions')
+                .update({
+                    raw_text: content,
+                    display_title: title || '',
+                    status: 'processing',
+                    intensity: 0.5,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', sessionId)
+                .eq('user_id', userId)
+                .in('status', ['draft', 'failed'])
+                .select('id')
+                .maybeSingle();
+
+            if (claimError) {
+                logDbIssue('[notes] Activation claim failed', claimError);
+                return fail(500, { error: 'Could not start activation' });
+            }
+            if (!claimedSession) {
+                return fail(409, { error: 'This note is already active or no longer editable' });
+            }
 
             // Fire the background activation without awaiting
             // This will update the entry with full details once AI responds
@@ -490,19 +608,53 @@ export const actions: Actions = {
         const sessionId = data.get('id') as string;
 
         if (!sessionId) return fail(400, { error: 'Missing session ID' });
+        if (!UUID_RE.test(sessionId)) return fail(400, { error: 'Invalid note ID' });
 
-        const { error } = await supabase
+        const { data: note, error: lookupError } = await supabase
             .from('amber_sessions')
-            .update({ status: 'canceled' })
+            .select('id, status, amber_tasks(start_time, end_time, calendar_event_id)')
             .eq('id', sessionId)
-            .eq('user_id', userId);
+            .eq('user_id', userId)
+            .single();
 
-        if (error) {
-            logDbIssue('[notes] Cancel failed', error);
-            return fail(500, { error: 'Could not cancel note' });
+        if (lookupError || !note) {
+            return fail(404, { error: 'Note not found or unauthorized' });
         }
 
-        return { success: true, message: 'Note canceled' };
+        const alreadyCanceled = note.status === 'canceled';
+        if (!alreadyCanceled && note.status !== 'scheduled') {
+            return fail(409, { error: 'Only scheduled plans can be canceled' });
+        }
+
+        const tasks = Array.isArray(note.amber_tasks) ? note.amber_tasks : [];
+
+        try {
+            await removePlanSideEffects(supabase, userId, sessionId, tasks);
+        } catch (cleanupError) {
+            logDbIssue('[notes] Plan cleanup failed', cleanupError);
+            return fail(502, { error: 'Could not remove this plan from browser protection and Google Calendar. Please try again.' });
+        }
+
+        if (!alreadyCanceled) {
+            const { data: canceledNote, error } = await supabase
+                .from('amber_sessions')
+                .update({ status: 'canceled', updated_at: new Date().toISOString() })
+                .eq('id', sessionId)
+                .eq('user_id', userId)
+                .eq('status', 'scheduled')
+                .select('id')
+                .maybeSingle();
+
+            if (error) {
+                logDbIssue('[notes] Cancel failed', error);
+                return fail(500, { error: 'Could not cancel note' });
+            }
+            if (!canceledNote) {
+                return fail(409, { error: 'Plan state changed before cancellation; refresh and try again' });
+            }
+        }
+
+        return { success: true, alreadyCanceled, message: 'Note canceled' };
     },
 
     completeNote: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
@@ -516,16 +668,53 @@ export const actions: Actions = {
         const sessionId = data.get('id') as string;
 
         if (!sessionId) return fail(400, { error: 'Missing session ID' });
+        if (!UUID_RE.test(sessionId)) return fail(400, { error: 'Invalid note ID' });
 
-        const { error } = await supabase
+        const { data: note, error: lookupError } = await supabase
+            .from('amber_sessions')
+            .select('id, status')
+            .eq('id', sessionId)
+            .eq('user_id', userId)
+            .single();
+
+        if (lookupError || !note) {
+            return fail(404, { error: 'Note not found or unauthorized' });
+        }
+        if (note.status === 'completed') {
+            try {
+                await removePlanProtection(supabase, userId, sessionId);
+            } catch (cleanupError) {
+                logDbIssue('[notes] Completed plan cleanup failed', cleanupError);
+                return fail(502, { error: 'The plan is complete, but browser protection could not be disabled. Please try again.' });
+            }
+            return { success: true, alreadyCompleted: true, message: 'Note marked as completed' };
+        }
+        if (!['scheduled', 'accepted', 'active'].includes(note.status)) {
+            return fail(409, { error: 'This note cannot be completed from its current state' });
+        }
+
+        try {
+            await removePlanProtection(supabase, userId, sessionId);
+        } catch (cleanupError) {
+            logDbIssue('[notes] Plan completion cleanup failed', cleanupError);
+            return fail(502, { error: 'Browser protection could not be disabled. Please try again before completing the plan.' });
+        }
+
+        const { data: completedNote, error } = await supabase
             .from('amber_sessions')
             .update({ status: 'completed', updated_at: new Date().toISOString() })
             .eq('id', sessionId)
-            .eq('user_id', userId);
+            .eq('user_id', userId)
+            .eq('status', note.status)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logDbIssue('[notes] Complete failed', error);
             return fail(500, { error: 'Could not mark note as completed' });
+        }
+        if (!completedNote) {
+            return fail(409, { error: 'Plan state changed before completion; refresh and try again' });
         }
 
         return { success: true, message: 'Note marked as completed' };

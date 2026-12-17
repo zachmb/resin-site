@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     }
 
     // Fetch user's groups
-    const { data: userGroups } = await supabase
+    const { data: userGroups, error: groupsError } = await supabase
         .from('focus_group_members')
         .select(`
             group_id,
@@ -35,6 +35,11 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
         .eq('user_id', user.id)
         .order('joined_at', { ascending: false })
         .limit(MAX_GROUPS);
+
+    if (groupsError) {
+        console.error('[groups] Failed to load memberships');
+        return { groups: [], groupsLoadFailed: true };
+    }
 
     const groups = (userGroups || []).map((membership: any) => {
         const group = Array.isArray(membership.focus_groups)
@@ -52,7 +57,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     // For each group, fetch member profiles
     const groupsWithMembers = await Promise.all(
         groups.map(async (group: any) => {
-            const { data: members } = await supabase
+            const { data: members, error: membersError } = await supabase
                 .from('focus_group_members')
                 .select(`
                     user_id,
@@ -69,6 +74,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
 
             return {
                 ...group,
+                membersLoadFailed: Boolean(membersError),
                 members: (members || []).map((membership: any) => {
                     const profile = Array.isArray(membership.profiles)
                         ? membership.profiles[0]
@@ -88,6 +94,7 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     );
 
     return {
-        groups: groupsWithMembers
+        groups: groupsWithMembers,
+        groupsLoadFailed: false
     };
 };

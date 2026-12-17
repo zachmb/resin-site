@@ -10,6 +10,7 @@
 	let searchEmail = '';
 	let foundUser: { id: string; email: string } | null = null;
 	let isSearching = false;
+	let searchError = '';
 	let showJointPlanModal = false;
 	let jointPlanCollaborator: { id: string; displayName: string } | null = null;
 	let jointPlanText = '';
@@ -18,21 +19,30 @@
 	async function handleSearch() {
 		if (!searchEmail.includes('@')) return;
 		isSearching = true;
-		const formData = new FormData();
-		formData.append('email', searchEmail);
+		searchError = '';
+		try {
+			const formData = new FormData();
+			formData.append('email', searchEmail);
 
-		const response = await fetch('?/searchUser', {
-			method: 'POST',
-			body: formData
-		});
-
-		const result = await response.json();
-		if (result.data?.found) {
-			foundUser = result.data.user;
-		} else {
+			const response = await fetch('?/searchUser', {
+				method: 'POST',
+				body: formData
+			});
+			const result = await response.json();
+			if (response.ok && result.data?.found) {
+				foundUser = result.data.user;
+				return;
+			}
 			foundUser = null;
+			searchError = typeof result.data?.error === 'string'
+				? result.data.error
+				: 'Search is unavailable right now. Please try again.';
+		} catch {
+			foundUser = null;
+			searchError = 'Search is unavailable right now. Please try again.';
+		} finally {
+			isSearching = false;
 		}
-		isSearching = false;
 	}
 
 	function getInitial(displayName: string): string {
@@ -68,6 +78,12 @@
 				Connect with others and plan together
 			</p>
 		</div>
+
+		{#if data.friendsLoadFailed}
+			<div class="mb-8 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-900" role="alert">
+				Some friend information could not be loaded. Refresh before accepting, declining, or removing connections.
+			</div>
+		{/if}
 
 		<!-- Search Card -->
 		<div class="glass-card rounded-xl p-8 border border-white/20 shadow-premium bg-gradient-to-br from-white/40 to-transparent mb-12">
@@ -116,10 +132,9 @@
 						</button>
 					</form>
 				</div>
-			{:else if searchEmail && !isSearching}
+			{:else if searchError}
 				<div class="p-6 rounded-lg bg-red-50/60 border border-red-200/50 text-center">
-					<p class="text-red-600 font-medium">User not found</p>
-					<p class="text-sm text-red-500/70 mt-1">Try a different email address</p>
+					<p class="text-red-600 font-medium">{searchError}</p>
 				</div>
 			{/if}
 		</div>
@@ -261,7 +276,7 @@
 		{/if}
 
 		<!-- Empty State -->
-		{#if data.friends.length === 0 && data.pendingReceived.length === 0 && data.pendingSent.length === 0}
+		{#if !data.friendsLoadFailed && data.friends.length === 0 && data.pendingReceived.length === 0 && data.pendingSent.length === 0}
 			<div
 				class="glass-card rounded-xl p-16 border border-white/20 shadow-premium bg-gradient-to-br from-white/30 to-transparent text-center"
 			>

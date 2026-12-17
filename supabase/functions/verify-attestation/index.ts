@@ -23,7 +23,7 @@
  * Response:
  * {
  *   "valid": true,
- *   "token": "jwt_token_for_api_calls",
+ *   "key_id": "verified_app_attest_key_id",
  *   "error": null
  * }
  */
@@ -44,8 +44,7 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0'
-import { jwtVerify, SignJWT } from 'https://esm.sh/jose@5.1.0'
-import { verifyAttestation } from 'npm:apple-device-check@2.1.0'
+import { verifyAttestation } from 'npm:node-app-attest@1.0.1'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,18 +56,40 @@ const MAX_REQUEST_BODY_BYTES = 96_000
 const MAX_ATTESTATION_OBJECT_CHARS = 80_000
 const KEY_ID_RE = /^[A-Za-z0-9+/=_-]{16,512}$/
 const NONCE_RE = /^[a-f0-9]{64}$/i
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const APPLE_TEAM_ID_RE = /^[A-Z0-9]{10}$/
+const BUNDLE_ID_RE = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/
 
 async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ valid: false, error: 'Method not allowed', token: '' }),
+      { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'POST, OPTIONS', ...corsHeaders } }
+    )
+  }
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const jwtSecret = Deno.env.get('JWT_SECRET')!
-    const teamId = Deno.env.get('APPLE_TEAM_ID')!
-    const bundleId = 'com.looplessapp.resin'
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    const teamId = Deno.env.get('APPLE_TEAM_ID')
+    const bundleId = Deno.env.get('APPLE_BUNDLE_ID') ?? 'comlooplessapp.resin'
+    const allowDevelopmentEnvironment = Deno.env.get('APP_ATTEST_ALLOW_DEVELOPMENT') === 'true'
+    if (
+      !supabaseUrl ||
+      !supabaseKey ||
+      !teamId ||
+      !APPLE_TEAM_ID_RE.test(teamId) ||
+      !BUNDLE_ID_RE.test(bundleId)
+    ) {
+      console.error('[verify-attestation] Required service configuration is missing or invalid')
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Service unavailable', token: '' }),
+        { status: 503, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
 
     const supabase = createClient(supabaseUrl, supabaseKey)
 
@@ -82,19 +103,21 @@ async function handler(req: Request): Promise<Response> {
       )
     }
 
-    const secret = new TextEncoder().encode(jwtSecret)
-
-    let verified
-    try {
-      verified = await jwtVerify(token, secret)
-    } catch (e) {
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token)
+    if (userError || !user) {
       return new Response(
         JSON.stringify({ valid: false, error: 'Invalid token', token: '' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       )
     }
 
-    const userId = verified.payload.sub as string
+    const userId = user.id
+    if (!userId || !UUID_RE.test(userId)) {
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Invalid token subject', token: '' }),
+        { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
 
     // 2. PARSE REQUEST: Extract attestation blob and metadata
     let body: Record<string, unknown>
@@ -206,29 +229,18 @@ async function handler(req: Request): Promise<Response> {
     // This is the "Identity Moat" — without it, any base64 string passes
     console.log('[verify-attestation] 🔒 Verifying hardware attestation signature...')
 
-    // Hash the nonce the same way iOS does (SHA256)
-    const nonceData = new TextEncoder().encode(nonce)
-    const nonceHash = await crypto.subtle.digest('SHA-256', nonceData)
-    const clientDataHash = new Uint8Array(nonceHash)
-
     let verification
     try {
-      verification = await verifyAttestation(attestationData, {
-        teamId,
-        bundleId,
+      verification = verifyAttestation({
+        attestation: attestationData,
+        challenge: nonce,
         keyId: key_id,
-        clientDataHash: clientDataHash,
+        bundleIdentifier: bundleId,
+        teamIdentifier: teamId,
+        allowDevelopmentEnvironment,
       })
     } catch (e) {
       console.error('[verify-attestation] Signature verification failed')
-      return new Response(
-        JSON.stringify({ valid: false, error: 'Hardware attestation failed signature check', token: '' }),
-        { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
-      )
-    }
-
-    if (!verification.verified) {
-      console.error('[verify-attestation] ❌ Attestation verification returned false')
       return new Response(
         JSON.stringify({ valid: false, error: 'Hardware attestation failed signature check', token: '' }),
         { status: 401, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
@@ -239,42 +251,63 @@ async function handler(req: Request): Promise<Response> {
 
     // 7. ENVIRONMENT CHECK: Prevent sandbox-to-production spoofing
     // aaguid 'appattest' = Production, 'appattestdevelop' = Sandbox
-    const aaguid = verification.aaguid
-    const isProduction = aaguid === 'appattest'
+    const isProduction = verification.environment === 'production'
+    const aaguid = isProduction ? 'appattest' : 'appattestdevelop'
 
     console.log('[verify-attestation] 🌍 Environment:', isProduction ? 'PRODUCTION' : 'SANDBOX')
 
-    // 8. STORE ATTESTED KEY: Persist for future assertion validation
-    const { error: keyError } = await supabase
+    // 8. STORE ATTESTED KEY: Never allow an attested hardware key to move
+    // between accounts, even if a retry or concurrent request reaches here.
+    const { data: existingKey, error: existingKeyError } = await supabase
       .from('attested_keys')
-      .upsert({
+      .select('user_id')
+      .eq('key_id', key_id)
+      .maybeSingle()
+
+    if (existingKeyError) {
+      console.error('[verify-attestation] Failed to check existing key ownership')
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Failed to persist attested key', token: '' }),
+        { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
+    if (existingKey && existingKey.user_id !== userId) {
+      console.error('[verify-attestation] Attested key is already bound to another account')
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Attested key is already registered', token: '' }),
+        { status: 409, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
+
+    const keyRecord = {
         user_id: userId,
         key_id: key_id,
         attestation_blob: Array.from(attestationData),
         aaguid: aaguid,
         environment: isProduction ? 'prod' : 'sandbox',
         attested_at: new Date().toISOString(),
-      })
-
-    if (keyError) {
-      console.error('[verify-attestation] Failed to store key')
-      // Don't fail here - key is still valid, just not persisted for next time
     }
+    const { data: persistedKey, error: keyError } = existingKey
+      ? await supabase
+        .from('attested_keys')
+        .update(keyRecord)
+        .eq('key_id', key_id)
+        .eq('user_id', userId)
+        .select('key_id')
+        .maybeSingle()
+      : await supabase
+        .from('attested_keys')
+        .insert(keyRecord)
+        .select('key_id')
+        .maybeSingle()
 
-    // 9. GENERATE HARDWARE-BOUND TOKEN: 24-hour JWT
-    const secret_key = new TextEncoder().encode(jwtSecret)
-    const attestationToken = await new SignJWT({
-      type: 'attestation',
-      key_id: key_id,
-      user_id: userId,
-      aaguid: aaguid,
-      environment: isProduction ? 'prod' : 'sandbox',
-      attested_at: new Date().toISOString(),
-    })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('24h')
-      .sign(secret_key)
+    if (keyError || !persistedKey) {
+      console.error('[verify-attestation] Failed to store key')
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Failed to persist attested key', token: '' }),
+        { status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders } }
+      )
+    }
 
     console.log('[verify-attestation] ✅ Attestation verified')
     console.log('[verify-attestation] 🔐 Fortress sealed: Identity Moat established')
@@ -282,7 +315,7 @@ async function handler(req: Request): Promise<Response> {
     return new Response(
       JSON.stringify({
         valid: true,
-        token: attestationToken,
+        key_id,
         error: null,
       }),
       {

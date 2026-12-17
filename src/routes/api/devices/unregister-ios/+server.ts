@@ -4,13 +4,14 @@
  * Deactivates an iOS APNs device token for the account identified by email.
  * Used by the iOS app during sign-out so stale devices stop receiving pushes.
  *
- * Body: { email: string, api_key: string, device_token: string }
+ * Body: { email: string, api_key: string, device_token: string, signed_transaction: string }
  * Response: { success: true }
  */
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { adminClient, isValidResinSyncKey, normalizeEmail, resolveExistingUserIdByEmail } from '$lib/server/auth';
 import { readBoundedJsonBody, RequestBodyError } from '$lib/server/requestBody';
+import { appAccountTokenForEmail, verifyProEntitlement } from '$lib/server/storekit';
 
 const APNS_TOKEN_LENGTH = 64;
 const MAX_REQUEST_BODY_LENGTH = 4_000;
@@ -31,7 +32,7 @@ function isValidAPNSToken(token: string): boolean {
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-	let body: { email?: string; api_key?: string; device_token?: string };
+	let body: { email?: string; api_key?: string; device_token?: string; signed_transaction?: string };
 	try {
 		body = await readBoundedJsonBody(request, MAX_REQUEST_BODY_LENGTH);
 	} catch (error) {
@@ -39,7 +40,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		return json({ error: status === 413 ? 'Request body too large' : 'Invalid JSON body' }, { status, headers: NO_STORE_HEADERS });
 	}
 
-	const { email, api_key, device_token } = body;
+	const { email, api_key, device_token, signed_transaction } = body;
 
 	if (!isValidResinSyncKey(api_key)) {
 		return json({ error: 'Invalid API key' }, { status: 401, headers: NO_STORE_HEADERS });
@@ -56,8 +57,28 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!isValidAPNSToken(normalizedToken)) {
 		return json({ error: 'Invalid device token' }, { status: 400, headers: NO_STORE_HEADERS });
 	}
+	const entitlement = await verifyProEntitlement(
+		signed_transaction,
+		appAccountTokenForEmail(normalizedEmail)
+	);
+	if (
+		!entitlement.verified &&
+		entitlement.reason !== 'expired' &&
+		entitlement.reason !== 'revoked'
+	) {
+		return json({
+			error: 'Account verification required',
+			code: 'ACCOUNT_VERIFICATION_REQUIRED',
+			message: 'Device removal requires a verified, account-bound StoreKit transaction.'
+		}, { status: 403, headers: NO_STORE_HEADERS });
+	}
 
-	const userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	let userId: string | null;
+	try {
+		userId = await resolveExistingUserIdByEmail(normalizedEmail);
+	} catch {
+		return json({ error: 'Failed to resolve account' }, { status: 500, headers: NO_STORE_HEADERS });
+	}
 	if (!userId) {
 		return json({ success: true }, { headers: NO_STORE_HEADERS });
 	}

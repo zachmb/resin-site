@@ -1,7 +1,7 @@
 <script lang="ts">
     import { invalidateAll } from '$app/navigation';
 
-    let { data } = $props();
+    let { data, form } = $props();
 
     // Tab state
     let activeTab = $state('notes');
@@ -20,6 +20,7 @@
     let schedulingSession = $state(false);
     let startingNow = $state(false);
     let focusStartError = $state('');
+    let groupActionError = $state('');
 
     // Generated invite link
     let inviteLinkOpen = $state(false);
@@ -41,26 +42,35 @@
         return memberColors[index % memberColors.length];
     }
 
+    async function postGroupAction(action: string, formData: FormData): Promise<Response | null> {
+        try {
+            return await fetch(action, { method: 'POST', body: formData });
+        } catch {
+            return null;
+        }
+    }
+
     async function handleAddNote() {
         if (!newNoteTitle.trim() || !newNoteContent.trim()) return;
 
         addingNote = true;
+        groupActionError = '';
         const formData = new FormData();
         formData.append('title', newNoteTitle);
         formData.append('content', newNoteContent);
         formData.append('color', newNoteColor);
 
-        const response = await fetch('?/addNote', {
-            method: 'POST',
-            body: formData
-        });
+        const response = await postGroupAction('?/addNote', formData);
 
         addingNote = false;
 
-        if (response.ok) {
+        if (response?.ok) {
             newNoteTitle = '';
             newNoteContent = '';
             newNoteColor = 'amber';
+            await invalidateAll();
+        } else {
+            groupActionError = 'The note could not be added. Please try again.';
         }
     }
 
@@ -68,6 +78,7 @@
         if (!focusTitle.trim() || !focusDate || !focusTime) return;
 
         schedulingSession = true;
+        groupActionError = '';
         const startDateTime = new Date(`${focusDate}T${focusTime}`).toISOString();
 
         const formData = new FormData();
@@ -75,18 +86,18 @@
         formData.append('start_time', startDateTime);
         formData.append('duration_minutes', focusDuration);
 
-        const response = await fetch('?/scheduleSession', {
-            method: 'POST',
-            body: formData
-        });
+        const response = await postGroupAction('?/scheduleSession', formData);
 
         schedulingSession = false;
 
-        if (response.ok) {
+        if (response?.ok) {
             focusTitle = '';
             focusDate = '';
             focusTime = '';
             focusDuration = '25';
+            await invalidateAll();
+        } else {
+            groupActionError = 'The focus session could not be scheduled. Please try again.';
         }
     }
 
@@ -95,55 +106,57 @@
 
         startingNow = true;
         focusStartError = '';
+        try {
+            const protectionResponse = await fetch('/api/focus', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title,
+                    durationMinutes,
+                    groupId: data.group.id
+                })
+            });
 
-        const protectionResponse = await fetch('/api/focus', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                title,
-                durationMinutes,
-                groupId: data.group.id
-            })
-        });
+            if (!protectionResponse.ok) {
+                focusStartError = 'Could not start protection for the group. Please retry in a moment.';
+                return;
+            }
 
-        if (!protectionResponse.ok) {
+            const formData = new FormData();
+            formData.append('title', title);
+            formData.append('duration_minutes', String(durationMinutes));
+            const sessionResponse = await postGroupAction('?/startNowSession', formData);
+
+            if (sessionResponse?.ok) {
+                await invalidateAll();
+            } else {
+                focusStartError = 'Protection started, but the group card did not refresh. Reload to see it.';
+            }
+        } catch {
             focusStartError = 'Could not start protection for the group. Please retry in a moment.';
+        } finally {
             startingNow = false;
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('title', title);
-        formData.append('duration_minutes', String(durationMinutes));
-
-        const sessionResponse = await fetch('?/startNowSession', {
-            method: 'POST',
-            body: formData
-        });
-
-        startingNow = false;
-
-        if (sessionResponse.ok) {
-            await invalidateAll();
-        } else {
-            focusStartError = 'Protection started, but the group card did not refresh. Reload to see it.';
         }
     }
 
     async function handleGenerateInvite() {
         inviteLoading = true;
+        groupActionError = '';
         const formData = new FormData();
 
-        const response = await fetch('?/generateGroupInvite', {
-            method: 'POST',
-            body: formData
-        });
+        const response = await postGroupAction('?/generateGroupInvite', formData);
 
         inviteLoading = false;
 
-        if (response.ok) {
-            const result = await response.json();
-            inviteLink = `${window.location.origin}${result.data.inviteUrl}`;
+        if (response?.ok) {
+            const result = await response.json().catch(() => null);
+            if (typeof result?.data?.inviteUrl === 'string') {
+                inviteLink = `${window.location.origin}${result.data.inviteUrl}`;
+            } else {
+                groupActionError = 'The invite link response was invalid. Please try again.';
+            }
+        } else {
+            groupActionError = 'The invite link could not be generated. Please try again.';
         }
     }
 
@@ -174,6 +187,25 @@
         {/if}
         <div class="members-count">{data.members.length} member{data.members.length !== 1 ? 's' : ''}</div>
     </div>
+
+    {#if data.partialLoadFailed}
+        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-center text-sm text-amber-950" role="alert">
+            Some group activity could not be loaded. Avoid making changes until the page refreshes successfully.
+            <button class="ml-2 font-semibold underline" onclick={() => window.location.reload()}>Refresh</button>
+        </div>
+    {/if}
+
+    {#if groupActionError}
+        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-center text-sm text-red-800" role="alert">
+            {groupActionError}
+        </div>
+    {/if}
+
+    {#if form?.error}
+        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-center text-sm text-red-800" role="alert">
+            {form.error}
+        </div>
+    {/if}
 
     {#if inviteLinkOpen && data.userRole === 'admin'}
         <div class="invite-modal">

@@ -1,13 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
-const CONNECTIONS_MARKER = "\n\n---\n**Map connections:**";
+const LEGACY_CONNECTIONS_MARKER = "\n\n---\n**Map connections:**";
+const CONNECTIONS_START_MARKER = "\n\n<!-- resin-map-connections:start -->\n**Map connections:**";
+const CONNECTIONS_END_MARKER = "\n<!-- resin-map-connections:end -->";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAP_NOTE_COLUMNS = 'id, user_id, raw_text, display_title, title, status, created_at, updated_at, is_on_map, position_x, position_y';
 const MAP_EDGE_COLUMNS = 'id, user_id, source_id, target_id, connection_type, created_at';
 const MAX_MAP_NOTES = 500;
 const MAX_MAP_EDGES = 1000;
 const MAX_REBUILT_CONNECTIONS = 200;
+const CONNECTION_TYPES = new Set(['relates_to', 'blocks', 'supports', 'depends_on', 'references', 'contradicts']);
 
 function logMapIssue(scope: string, error: unknown) {
     const issue = error as { code?: unknown; name?: unknown; message?: unknown };
@@ -26,6 +29,24 @@ function parseMapPosition(value: FormDataEntryValue | null) {
     if (typeof value !== 'string' || value.length > 32) return null;
     const parsed = Number(value);
     return Number.isFinite(parsed) && Math.abs(parsed) <= 100000 ? parsed : null;
+}
+
+function stripGeneratedConnections(rawText: string): string {
+    const startIndex = rawText.lastIndexOf(CONNECTIONS_START_MARKER);
+    if (startIndex !== -1) {
+        const endIndex = rawText.indexOf(CONNECTIONS_END_MARKER, startIndex + CONNECTIONS_START_MARKER.length);
+        if (endIndex !== -1 && endIndex + CONNECTIONS_END_MARKER.length === rawText.length) {
+            return rawText.slice(0, startIndex);
+        }
+    }
+
+    const legacyIndex = rawText.lastIndexOf(LEGACY_CONNECTIONS_MARKER);
+    if (legacyIndex === -1) return rawText;
+
+    const legacySuffix = rawText.slice(legacyIndex + LEGACY_CONNECTIONS_MARKER.length);
+    return /^ [→←] [^\r\n]*(?:\n[→←] [^\r\n]*)*$/.test(legacySuffix)
+        ? rawText.slice(0, legacyIndex)
+        : rawText;
 }
 
 async function userOwnsNotes(supabase: any, userId: string, noteIds: string[]) {
@@ -51,6 +72,10 @@ async function rebuildConnectionsSection(noteId: string, supabase: any, userId: 
         supabase.from("mind_map_edges").select("target_id").eq("source_id", noteId).eq("user_id", userId).limit(MAX_REBUILT_CONNECTIONS),
         supabase.from("mind_map_edges").select("source_id").eq("target_id", noteId).eq("user_id", userId).limit(MAX_REBUILT_CONNECTIONS),
     ]);
+    if (outRes.error || inRes.error) {
+        logMapIssue('connection_lookup_failed', outRes.error || inRes.error);
+        return;
+    }
 
     const outIds = (outRes.data || []).map((e: any) => e.target_id);
     const inIds = (inRes.data || []).map((e: any) => e.source_id);
@@ -62,31 +87,48 @@ async function rebuildConnectionsSection(noteId: string, supabase: any, userId: 
 
     if (!note) return;
 
-    let rawText: string = note.raw_text || "";
-    const markerIndex = rawText.indexOf(CONNECTIONS_MARKER);
-    if (markerIndex !== -1) rawText = rawText.slice(0, markerIndex);
+    const storedRawText = note.raw_text;
+    const rawText = stripGeneratedConnections(typeof storedRawText === 'string' ? storedRawText : "");
+
+    const updateRawText = async (value: string) => {
+        let update = supabase.from("amber_sessions")
+            .update({ raw_text: value })
+            .eq("id", noteId)
+            .eq("user_id", userId);
+        update = storedRawText == null
+            ? update.is('raw_text', null)
+            : update.eq('raw_text', storedRawText);
+        const { error } = await update;
+        if (error) logMapIssue('connection_note_update_failed', error);
+    };
 
     if (allIds.length === 0) {
-        await supabase.from("amber_sessions").update({ raw_text: rawText })
-            .eq("id", noteId).eq("user_id", userId);
+        await updateRawText(rawText);
         return;
     }
 
-    const { data: connectedNotes } = await supabase
+    const { data: connectedNotes, error: connectedNotesError } = await supabase
         .from("amber_sessions")
         .select("id, display_title")
         .eq("user_id", userId)
         .in("id", allIds);
-    const titleMap = new Map((connectedNotes || []).map((n: any) => [n.id, n.display_title || "Untitled"]));
+    if (connectedNotesError) {
+        logMapIssue('connected_notes_lookup_failed', connectedNotesError);
+        return;
+    }
+    const titleMap = new Map((connectedNotes || []).map((n: any) => [
+        n.id,
+        typeof n.display_title === 'string'
+            ? n.display_title.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled'
+            : 'Untitled'
+    ]));
 
     const lines = [
         ...outIds.map((id: string) => `→ ${titleMap.get(id) || "Untitled"}`),
         ...inIds.map((id: string) => `← ${titleMap.get(id) || "Untitled"}`),
     ].join("\n");
 
-    await supabase.from("amber_sessions")
-        .update({ raw_text: rawText + CONNECTIONS_MARKER + " " + lines })
-        .eq("id", noteId).eq("user_id", userId);
+    await updateRawText(rawText + CONNECTIONS_START_MARKER + " " + lines + CONNECTIONS_END_MARKER);
 }
 
 export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase, getSession }, setHeaders }) => {
@@ -114,6 +156,9 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
             .eq('user_id', session.user.id)
             .limit(MAX_MAP_EDGES)
     ]);
+
+    if (notesResponse.error) logMapIssue('notes_load_failed', notesResponse.error);
+    if (edgesResponse.error) logMapIssue('edges_load_failed', edgesResponse.error);
 
     // Fetch connections with titles for each note
     const notes = (notesResponse.data || []).map((n: any) => ({
@@ -151,7 +196,8 @@ export const load: PageServerLoad = async ({ locals: { getAuthenticatedSupabase,
     return {
         notes,
         edges,
-        connections
+        connections,
+        mapLoadFailed: Boolean(notesResponse.error || edgesResponse.error)
     };
 };
 
@@ -172,16 +218,19 @@ export const actions: Actions = {
 
         // We use is_on_map logic implicitly or explicitly if added to the DB.
         // For backwards compatibility without strict schema updates, we just update the coords
-        const { error } = await supabase
+        const { data: updatedNote, error } = await supabase
             .from('amber_sessions')
             .update({ position_x: x, position_y: y, is_on_map: true })
             .eq('id', id)
-            .eq('user_id', session.user.id);
+            .eq('user_id', session.user.id)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logMapIssue('save_node_position_failed', error);
             return fail(500, { error: 'Could not save node position' });
         }
+        if (!updatedNote) return fail(404, { error: 'Note not found' });
         return { success: true };
     },
 
@@ -197,16 +246,19 @@ export const actions: Actions = {
             return fail(400, { error: 'Invalid note' });
         }
 
-        const { error } = await supabase
+        const { data: removedNote, error } = await supabase
             .from('amber_sessions')
             .update({ is_on_map: false, position_x: null, position_y: null })
             .eq('id', id)
-            .eq('user_id', session.user.id);
+            .eq('user_id', session.user.id)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logMapIssue('remove_from_map_failed', error);
             return fail(500, { error: 'Could not remove note from map' });
         }
+        if (!removedNote) return fail(404, { error: 'Note not found' });
         return { success: true, removedId: id };
     },
 
@@ -219,16 +271,20 @@ export const actions: Actions = {
         const data = await request.formData();
         const source_id = data.get('source_id');
         const target_id = data.get('target_id');
-        const connection_type = (data.get('connection_type') as string) || 'relates_to';
+        const connectionTypeValue = data.get('connection_type');
+        const connection_type = connectionTypeValue === null ? 'relates_to' : connectionTypeValue;
         if (!isValidUuid(source_id) || !isValidUuid(target_id) || source_id === target_id) {
             return fail(400, { error: 'Invalid connection' });
+        }
+        if (typeof connection_type !== 'string' || !CONNECTION_TYPES.has(connection_type)) {
+            return fail(400, { error: 'Invalid connection type' });
         }
 
         if (!(await userOwnsNotes(supabase, session.user.id, [source_id, target_id]))) {
             return fail(404, { error: 'Notes not found' });
         }
 
-        const { data: edge, error } = await supabase
+        const { data: insertedEdge, error } = await supabase
             .from('mind_map_edges')
             .insert({
                 user_id: session.user.id,
@@ -239,10 +295,26 @@ export const actions: Actions = {
             .select(MAP_EDGE_COLUMNS)
             .single();
 
-        if (error) {
+        let edge = insertedEdge;
+        if (error?.code === '23505') {
+            const { data: existingEdge, error: lookupError } = await supabase
+                .from('mind_map_edges')
+                .select(MAP_EDGE_COLUMNS)
+                .eq('user_id', session.user.id)
+                .eq('source_id', source_id)
+                .eq('target_id', target_id)
+                .maybeSingle();
+            if (lookupError || !existingEdge) {
+                logMapIssue('duplicate_edge_lookup_failed', lookupError || error);
+                return fail(409, { error: 'Connection already exists' });
+            }
+            edge = existingEdge;
+        } else if (error) {
             logMapIssue('create_edge_failed', error);
             return fail(500, { error: 'Could not create edge' });
         }
+
+        if (!edge) return fail(500, { error: 'Could not confirm connection' });
 
         // After successful insert, sync both notes' raw_text
         await Promise.all([
@@ -266,13 +338,19 @@ export const actions: Actions = {
         }
 
         // Fetch before delete to get source/target
-        const { data: edge } = await supabase
+        const { data: edge, error: edgeLookupError } = await supabase
             .from('mind_map_edges').select('source_id, target_id')
-            .eq('id', id).eq('user_id', session.user.id).single();
+            .eq('id', id).eq('user_id', session.user.id).maybeSingle();
 
-        const { error } = await supabase
+        if (edgeLookupError) {
+            logMapIssue('delete_edge_lookup_failed', edgeLookupError);
+            return fail(500, { error: 'Could not load connection' });
+        }
+        if (!edge) return fail(404, { error: 'Connection not found' });
+
+        const { count, error } = await supabase
             .from('mind_map_edges')
-            .delete()
+            .delete({ count: 'exact' })
             .eq('id', id)
             .eq('user_id', session.user.id);
 
@@ -280,13 +358,12 @@ export const actions: Actions = {
             logMapIssue('delete_edge_failed', error);
             return fail(500, { error: 'Could not delete edge' });
         }
+        if (!count) return fail(409, { error: 'Connection deletion was not confirmed' });
 
-        if (edge) {
-            await Promise.all([
-                rebuildConnectionsSection(edge.source_id, supabase, session.user.id),
-                rebuildConnectionsSection(edge.target_id, supabase, session.user.id),
-            ]);
-        }
+        await Promise.all([
+            rebuildConnectionsSection(edge.source_id, supabase, session.user.id),
+            rebuildConnectionsSection(edge.target_id, supabase, session.user.id),
+        ]);
         return { success: true };
     },
 

@@ -331,12 +331,14 @@ export interface AppDataManager {
  */
 export interface ActivateRequest {
   session_id: string; // UUID
-  raw_text: string;
+  raw_text?: string; // Legacy; server uses the saved session text.
   intensity: number;
   start_hour: number;
   end_hour: number;
-  user_preferences: string; // JSON string
+  user_preferences?: string; // Legacy; server derives preference signals.
   timezone: string;
+  approve_commands?: boolean; // Required when the saved note contains external automation commands.
+  approved_command_digest?: string;
   google_access_token?: string;
   chronotype?: Chronotype;
   focus_success_rate?: number;
@@ -443,14 +445,28 @@ export interface ExpandAutomationsResponse {
  * POST /api/amber/reschedule - Reschedule plan
  */
 export interface RescheduleRequest {
-  session_id: string; // UUID
-  start_hour: number;
-  end_hour: number;
+  task_id: string; // UUID
+  new_start_time: string; // RFC3339 with timezone
+  new_end_time: string; // RFC3339 with timezone
+  timezone?: string; // IANA timezone fallback
 }
 
 export interface RescheduleResponse {
-  status: 'rescheduled' | 'error';
-  session_id: string;
+  success?: boolean;
+  task?: Pick<AmberTask,
+    | 'id'
+    | 'title'
+    | 'description'
+    | 'estimated_minutes'
+    | 'sequence_order'
+    | 'start_time'
+    | 'end_time'
+    | 'requires_focus'
+    | 'requires_camera_verification'
+    | 'created_at'
+    | 'updated_at'
+  >;
+  calendar_warning?: boolean;
   error?: string;
 }
 

@@ -10,7 +10,7 @@
 	    let extensionEnabled = $state<boolean>(false);
 	    let blockingEnabled = $state<boolean>(false);
 	    let autoBlockSessions = $state<boolean>(false);
-	    let notificationsEnabled = $state<boolean>(true);
+	    let notificationsEnabled = $state<boolean>(false);
 	    let blockedDomains = $state<string[]>([]);
 	    let newDomain = $state("");
     let saving = $state(false);
@@ -24,7 +24,7 @@
             extensionEnabled = data?.extensionEnabled ?? false;
             blockingEnabled = data?.blockingEnabled ?? false;
             autoBlockSessions = data?.autoBlockSessions ?? false;
-            notificationsEnabled = data?.notificationsEnabled ?? true;
+            notificationsEnabled = data?.notificationsEnabled ?? false;
             blockedDomains = data?.blockedDomains ?? [];
         });
 

@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { adminClient } from '$lib/server/auth';
+import { weekdayIndexInTimezone } from '$lib/server/timezone';
 import { createHash } from 'crypto';
 
 const PAT_RE = /^(?:resin_oclaw_[0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
@@ -23,10 +24,21 @@ function timeFromHour(value: unknown): string | null {
     return `${String(value).padStart(2, '0')}:00`;
 }
 
-function focusWindowForToday(schedule: unknown): { start: string; end: string } {
+function validTimezone(value: unknown): string {
+    if (typeof value !== 'string' || value.length > 100) return 'UTC';
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: value }).format();
+        return value;
+    } catch {
+        return 'UTC';
+    }
+}
+
+function focusWindowForToday(schedule: unknown, timezone: unknown): { start: string; end: string } {
     if (!Array.isArray(schedule)) return DEFAULT_FOCUS_WINDOW;
 
-    const today = schedule[new Date().getDay()] as { start?: unknown; end?: unknown } | undefined;
+    const dayIndex = weekdayIndexInTimezone(new Date(), validTimezone(timezone));
+    const today = schedule[dayIndex] as { start?: unknown; end?: unknown } | undefined;
     const start = timeFromHour(today?.start);
     const end = timeFromHour(today?.end);
     if (!start || !end || end <= start) return DEFAULT_FOCUS_WINDOW;
@@ -62,7 +74,7 @@ export const GET = async ({ request }: RequestEvent) => {
     // 1. Authenticate Request via a one-way PAT digest.
     let { data: profile, error } = await adminClient
         .from('profiles')
-        .select('id, sync_notes, availability_schedule')
+        .select('id, sync_notes, availability_schedule, timezone')
         .eq('openclaw_api_key', hashAccessToken(token))
         .maybeSingle();
 
@@ -70,20 +82,25 @@ export const GET = async ({ request }: RequestEvent) => {
     if (!error && !profile) {
         const legacyLookup = await adminClient
             .from('profiles')
-            .select('id, sync_notes, availability_schedule')
+            .select('id, sync_notes, availability_schedule, timezone')
             .eq('openclaw_api_key', token)
             .maybeSingle();
         profile = legacyLookup.data;
         error = legacyLookup.error;
         if (!error && profile) {
-            const { error: migrationError } = await adminClient
+            const { data: migratedProfile, error: migrationError } = await adminClient
                 .from('profiles')
                 .update({ openclaw_api_key: hashAccessToken(token) })
                 .eq('id', profile.id)
-                .eq('openclaw_api_key', token);
+                .eq('openclaw_api_key', token)
+                .select('id')
+                .maybeSingle();
             if (migrationError) {
                 console.error('[schedule] Legacy access token migration failed');
                 return json({ error: 'Failed to authenticate access token' }, { status: 500, headers: NO_STORE_HEADERS });
+            }
+            if (!migratedProfile) {
+                return json({ error: 'Unauthorized: Invalid access token' }, { status: 401, headers: NO_STORE_HEADERS });
             }
         }
     }
@@ -124,7 +141,7 @@ export const GET = async ({ request }: RequestEvent) => {
     return json({
         status: "success",
         user: {
-            focus_window: focusWindowForToday(profile.availability_schedule)
+            focus_window: focusWindowForToday(profile.availability_schedule, profile.timezone)
         },
         openclaw_integrated: true,
         sync_enabled: syncEnabled,

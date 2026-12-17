@@ -31,6 +31,20 @@ function responseHeaders(request: Request): HeadersInit {
     return browserCorsHeaders(request);
 }
 
+function dateInTimezone(timezone: unknown): string {
+    const timeZone = typeof timezone === 'string' && timezone.length <= 100 ? timezone : 'UTC';
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date());
+    } catch {
+        return new Date().toISOString().slice(0, 10);
+    }
+}
+
 /**
  * Update or create daily activity record for a user
  * Merges the provided updates with existing data
@@ -55,58 +69,27 @@ export const POST: RequestHandler = async (event) => {
         }
         const updates = sanitizeActivityUpdates(body?.updates);
 
-        // Get today's date
-        const today = new Date().toISOString().split('T')[0];
-
-        // Check if record exists for today
-        const { data: existing, error: existingError } = await supabase
-            .from('daily_activity')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('activity_date', today)
+        const { data: profile, error: profileError } = await supabase
+            .from('profiles')
+            .select('timezone')
+            .eq('id', userId)
             .maybeSingle();
 
-        if (existingError) {
-            console.error('Error fetching activity');
-            return json(
-                { error: 'Failed to update activity' },
-                { status: 500, headers }
-            );
+        if (profileError) {
+            console.error('Error fetching activity timezone');
+            return json({ error: 'Failed to update activity' }, { status: 500, headers });
         }
 
-        let response;
+        const today = dateInTimezone(profile?.timezone);
 
-        if (existing) {
-            // Update existing record by merging with new updates
-            const merged = {
-                ...updates,
-                updated_at: new Date().toISOString()
-            };
-
-            response = await supabase
-                .from('daily_activity')
-                .update(merged)
-                .eq('id', existing.id)
-                .eq('user_id', userId)
-                .eq('activity_date', today)
-                .select('id, activity_date, focus_minutes, amber_plans_completed, notes_created, stones_earned, updated_at')
-                .maybeSingle();
-        } else {
-            // Create new record
-            const newRecord = {
-                user_id: userId,
-                activity_date: today,
-                ...updates,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-            };
-
-            response = await supabase
-                .from('daily_activity')
-                .insert([newRecord])
-                .select('id, activity_date, focus_minutes, amber_plans_completed, notes_created, stones_earned, updated_at')
-                .single();
-        }
+        const response = await supabase.rpc('merge_daily_activity_server', {
+            p_user_id: userId,
+            p_activity_date: today,
+            p_focus_minutes: updates.focus_minutes ?? null,
+            p_amber_plans_completed: updates.amber_plans_completed ?? null,
+            p_notes_created: updates.notes_created ?? null,
+            p_stones_earned: updates.stones_earned ?? null
+        });
 
         if (response.error) {
             console.error('Error updating activity');

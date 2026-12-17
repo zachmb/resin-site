@@ -32,12 +32,15 @@ const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const appleKeyId = Deno.env.get('APNS_KEY_ID') ?? Deno.env.get('APPLE_APNs_KEY_ID')!
 const appleTeamId = Deno.env.get('APNS_TEAM_ID') ?? Deno.env.get('APPLE_APNs_TEAM_ID')!
 const appleP8Key = Deno.env.get('APNS_PRIVATE_KEY') ?? Deno.env.get('APPLE_APNs_P8_KEY')!  // Private key from Apple
-const appleBundleId = Deno.env.get('APNS_BUNDLE_ID') ?? Deno.env.get('APPLE_BUNDLE_ID') ?? 'com.looplessapp.resin'
+const appleBundleId = Deno.env.get('APNS_BUNDLE_ID') ?? Deno.env.get('APPLE_BUNDLE_ID') ?? 'comlooplessapp.resin'
 
 const supabase = createClient(supabaseUrl, supabaseKey)
 let apnsPrivateKeyPromise: Promise<CryptoKey> | null = null
-const PERMANENT_APNS_TOKEN_FAILURES = new Set(['BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregistered'])
+const PERMANENT_APNS_TOKEN_FAILURES = new Set(['BadDeviceToken', 'Unregistered'])
 const MAX_REQUEST_BODY_BYTES = 16_000
+const MAX_PUSH_DEVICE_TOKENS = 200
+const APNS_REQUEST_TIMEOUT_MS = 10_000
+const APNS_DEVICE_TOKEN_RE = /^[a-f0-9]{64}$/i
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const CATEGORY_ID_RE = /^[a-z0-9_-]{1,64}$/i
 
@@ -58,8 +61,18 @@ async function handler(req: Request) {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json', 'Allow': 'POST, OPTIONS', ...corsHeaders }
+    })
+  }
 
   try {
+    if (!hasRequiredConfiguration()) {
+      console.error('[send-block-notification] Required service configuration is missing')
+      return json({ success: false, error: 'Service unavailable' }, 503)
+    }
     if (!isAuthorizedTriggerRequest(req)) {
       return json({ success: false, error: 'Unauthorized' }, 401)
     }
@@ -90,19 +103,42 @@ async function handler(req: Request) {
       .eq('user_id', record.user_id)
       .eq('device_type', 'ios')
       .eq('is_active', true)
+      .limit(MAX_PUSH_DEVICE_TOKENS + 1)
 
     if (error) {
       console.error('[send-block-notification] Failed to fetch tokens')
       return json({ success: false, error: 'Failed to fetch devices' }, 500)
     }
+    if ((tokens?.length ?? 0) > MAX_PUSH_DEVICE_TOKENS) {
+      return json({ success: false, error: 'Too many devices to notify safely' }, 413)
+    }
+
+    const malformedTokens = (tokens ?? [])
+      .map(token => token.token)
+      .filter((deviceToken): deviceToken is string =>
+        typeof deviceToken === 'string' && !APNS_DEVICE_TOKEN_RE.test(deviceToken)
+      )
+    if (malformedTokens.length > 0) {
+      const { error: cleanupError } = await supabase
+        .from('device_tokens')
+        .update({ is_active: false, last_used_at: null, updated_at: new Date().toISOString() })
+        .eq('user_id', record.user_id)
+        .in('token', malformedTokens)
+      if (cleanupError) {
+        console.error('[send-block-notification] Failed to deactivate malformed tokens')
+        return json({ success: false, error: 'Failed to clean up invalid devices' }, 500)
+      }
+    }
 
     const deviceTokens = (tokens ?? [])
       .map(token => token.token)
-      .filter((deviceToken): deviceToken is string => typeof deviceToken === 'string' && deviceToken.length > 0)
+      .filter((deviceToken): deviceToken is string =>
+        typeof deviceToken === 'string' && APNS_DEVICE_TOKEN_RE.test(deviceToken)
+      )
 
     if (deviceTokens.length === 0) {
       console.log('[send-block-notification] No iOS devices registered')
-      return json({ success: true, message: 'No devices' })
+      return json({ success: true, message: 'No devices', deactivated: malformedTokens.length })
     }
 
     // Send APNs to each device
@@ -121,17 +157,38 @@ async function handler(req: Request) {
       .map(result => result.deviceToken)
 
     if (permanentlyFailedTokens.length > 0) {
-      await supabase
+      const { error: cleanupError } = await supabase
         .from('device_tokens')
         .update({ is_active: false, last_used_at: null, updated_at: new Date().toISOString() })
         .eq('user_id', record.user_id)
         .in('token', permanentlyFailedTokens)
+      if (cleanupError) {
+        console.error('[send-block-notification] Failed to deactivate invalid tokens')
+        return json({ success: false, error: 'Failed to clean up invalid devices' }, 500)
+      }
     }
 
     const successful = results.filter(r => r.success).length
+    const transientFailures = results.filter(result =>
+      !result.success && !isPermanentAPNsTokenFailure(result)
+    ).length
     console.log('[send-block-notification] Sent to', successful, 'of', results.length, 'devices')
 
-    return json({ success: true, sent: successful, deactivated: permanentlyFailedTokens.length })
+    if (transientFailures > 0) {
+      return json({
+        success: false,
+        error: 'Some devices could not be notified',
+        sent: successful,
+        retryable_failures: transientFailures,
+        deactivated: permanentlyFailedTokens.length + malformedTokens.length
+      }, 503)
+    }
+
+    return json({
+      success: true,
+      sent: successful,
+      deactivated: permanentlyFailedTokens.length + malformedTokens.length
+    })
 
   } catch {
     console.error('[send-block-notification] Error')
@@ -180,7 +237,8 @@ async function sendAPNsNotification(params: {
         'content-type': 'application/json',
         'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600)  // Expires in 1 hour
       },
-      body: payloadJson
+      body: payloadJson,
+      signal: AbortSignal.timeout(APNS_REQUEST_TIMEOUT_MS)
     })
 
     if (response.ok) {
@@ -228,7 +286,12 @@ function json(body: Record<string, unknown>, status = 200): Response {
 
 function isAuthorizedTriggerRequest(req: Request): boolean {
   const authHeader = req.headers.get('Authorization') ?? ''
-  return authHeader === `Bearer ${supabaseKey}`
+  return supabaseKey.length >= 20 && authHeader === `Bearer ${supabaseKey}`
+}
+
+function hasRequiredConfiguration(): boolean {
+  return [supabaseUrl, supabaseKey, appleKeyId, appleTeamId, appleP8Key]
+    .every(value => typeof value === 'string' && value.trim().length > 0)
 }
 
 function parseAPNsReason(body: string): string {

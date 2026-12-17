@@ -41,8 +41,8 @@
 		</div>
 
 		<div class="mt-3 p-2 bg-resin-amber/5 rounded text-xs text-resin-earth border border-resin-amber/15">
-			💡 <strong>Tip:</strong> These commands will trigger automations when you save this note. Set them up
-			in your account settings to connect to external services.
+			💡 <strong>Tip:</strong> Resin asks for approval before activation sends this note to an external
+			service. Set up integrations in your account settings.
 		</div>
 	</div>
 {/if}

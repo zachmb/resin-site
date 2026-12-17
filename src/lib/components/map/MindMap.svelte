@@ -8,6 +8,7 @@
     } from "@xyflow/svelte";
     import "@xyflow/svelte/dist/style.css";
     import { onMount, onDestroy, untrack } from "svelte";
+    import { deserialize } from "$app/forms";
     import { fade } from "svelte/transition";
     import MapNode from "./MapNode.svelte";
 
@@ -24,6 +25,19 @@
     // Convert notes to Svelte Flow nodes
     let nodes = $state<any[]>([]);
     let edges = $state<any[]>([]);
+    let mapError = $state<string | null>(null);
+
+    const submitMapAction = async (action: string, formData: FormData) => {
+        const response = await fetch(action, { method: "POST", body: formData });
+        const result = deserialize(await response.text());
+        if (result.type !== "success" || !result.data?.success) {
+            const message = result.type === "failure" && typeof result.data?.error === "string"
+                ? result.data.error
+                : "Map change could not be saved";
+            throw new Error(message);
+        }
+        return result.data as Record<string, any>;
+    };
 
     const handleNodeDelete = async (id: string) => {
         // Store original nodes for rollback
@@ -32,13 +46,11 @@
         const formData = new FormData();
         formData.append("id", id);
         try {
-            const response = await fetch("/map?/removeFromMap", { method: "POST", body: formData });
-            if (!response.ok) {
-                throw new Error("Failed to remove node");
-            }
+            await submitMapAction("/map?/removeFromMap", formData);
+            mapError = null;
             if (onNoteDropped) onNoteDropped();
-        } catch {
-            console.error("Failed to remove node");
+        } catch (error) {
+            mapError = error instanceof Error ? error.message : "Failed to remove note from map";
             // Rollback on failure
             nodes = originalNodes;
         }
@@ -104,10 +116,10 @@
         if (connectFrom && connectTo && connectFrom !== connectTo) {
             isConnecting = true;
             try {
-                await onConnect({ source: connectFrom, target: connectTo });
-                // Reset form after successful connection
-                connectFrom = '';
-                connectTo = '';
+                if (await onConnect({ source: connectFrom, target: connectTo })) {
+                    connectFrom = '';
+                    connectTo = '';
+                }
             } finally {
                 isConnecting = false;
             }
@@ -131,12 +143,10 @@
             formData.append("position_y", node.position.y.toString());
 
             try {
-                await fetch("/map?/updateNodePosition", {
-                    method: "POST",
-                    body: formData,
-                });
-            } catch {
-                console.error("Failed to save node position");
+                await submitMapAction("/map?/updateNodePosition", formData);
+                mapError = null;
+            } catch (error) {
+                mapError = error instanceof Error ? error.message : "Failed to save note position";
             }
         }, 500);
     };
@@ -232,14 +242,7 @@
         formData.append("position_y", position_y.toString());
 
         try {
-            const response = await fetch("/map?/updateNodePosition", {
-                method: "POST",
-                body: formData,
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to update node position");
-            }
+            await submitMapAction("/map?/updateNodePosition", formData);
 
             // Also add connected notes to map
             minX = position_x;
@@ -250,24 +253,20 @@
                     formData2.append("id", connectedId);
                     formData2.append("position_x", minX.toString());
                     formData2.append("position_y", position_y.toString());
-                    const response2 = await fetch("/map?/updateNodePosition", {
-                        method: "POST",
-                        body: formData2,
-                    });
-                    if (!response2.ok) {
-                        throw new Error("Failed to add connected note");
-                    }
+                    await submitMapAction("/map?/updateNodePosition", formData2);
                 }
             }
 
+            mapError = null;
             if (onNoteDropped) {
                 onNoteDropped();
             }
-        } catch {
-            console.error("Failed to add note to map");
+        } catch (error) {
+            mapError = error instanceof Error ? error.message : "Failed to add note to map";
             // Revert optimistic updates on failure
             nodes = originalNodes;
             edges = originalEdges;
+            if (onNoteDropped) onNoteDropped();
         }
     };
 
@@ -291,26 +290,16 @@
         formData.append("target_id", params.target);
 
         try {
-            const response = await fetch("/map?/createEdge", {
-                method: "POST",
-                body: formData,
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to create edge");
-            }
-
-            const json = await response.json();
-            const realEdge = json?.edge;
-            if (realEdge?.id) {
-                edges = edges.map((e: any) => e.id === tempId ? { ...e, id: realEdge.id } : e);
-            } else {
-                console.warn("Edge created but no ID returned, keeping temp ID");
-            }
-        } catch {
-            console.error("Failed to save edge");
+            const data = await submitMapAction("/map?/createEdge", formData);
+            if (!data.edge?.id) throw new Error("Connection could not be confirmed");
+            edges = edges.map((edge: any) => edge.id === tempId ? { ...edge, id: data.edge.id } : edge);
+            mapError = null;
+            return true;
+        } catch (error) {
+            mapError = error instanceof Error ? error.message : "Failed to save connection";
             // Revert on failure
             edges = edges.filter((e: any) => e.id !== tempId);
+            return false;
         }
     };
 
@@ -318,20 +307,16 @@
         nodes: deletedNodes,
         edges: deletedEdges,
     }: any) => {
+        mapError = null;
         // Handle edges
         for (const edge of deletedEdges) {
             const formData = new FormData();
             formData.append("id", edge.id);
             try {
-                const response = await fetch("/map?/deleteEdge", {
-                    method: "POST",
-                    body: formData,
-                });
-                if (!response.ok) {
-                    console.error("Failed to delete edge");
-                }
-            } catch {
-                console.error("Failed to delete edge");
+                await submitMapAction("/map?/deleteEdge", formData);
+            } catch (error) {
+                mapError = error instanceof Error ? error.message : "Failed to delete connection";
+                if (!edges.some((existing: any) => existing.id === edge.id)) edges = [...edges, edge];
             }
         }
 
@@ -340,15 +325,10 @@
             const formData = new FormData();
             formData.append("id", node.id);
             try {
-                const response = await fetch("/map?/removeFromMap", {
-                    method: "POST",
-                    body: formData,
-                });
-                if (!response.ok) {
-                    console.error("Failed to remove node from map");
-                }
-            } catch {
-                console.error("Failed to remove node from map");
+                await submitMapAction("/map?/removeFromMap", formData);
+            } catch (error) {
+                mapError = error instanceof Error ? error.message : "Failed to remove note from map";
+                if (!nodes.some((existing: any) => existing.id === node.id)) nodes = [...nodes, node];
             }
         }
 
@@ -384,6 +364,11 @@
         <form method="POST" action="/map?/clearMap" class="inline">
             <button
                 type="submit"
+                onclick={(event) => {
+                    if (!confirm("Remove every note from the map? Your notes will remain saved.")) {
+                        event.preventDefault();
+                    }
+                }}
                 class="px-4 py-2 rounded-lg bg-white/80 backdrop-blur-sm border border-red-200/50 text-red-600 font-medium text-sm hover:bg-white hover:shadow-lg transition-all"
             >
                 Clear
@@ -397,6 +382,12 @@
             + Connect Notes
         </button>
     </div>
+
+    {#if mapError}
+        <div class="absolute top-20 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 shadow-lg" role="alert">
+            {mapError}
+        </div>
+    {/if}
 
     <!-- Connect Panel -->
     {#if showConnectPanel}

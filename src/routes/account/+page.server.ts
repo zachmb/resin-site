@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { deleteUserAccount } from '$lib/server/accountDeletion';
+import { decryptCommandConfig, encryptCommandConfig } from '$lib/server/commandCredentials';
 import type { Actions, PageServerLoad } from './$types';
 import { createHash } from 'crypto';
 
@@ -12,7 +13,7 @@ const COMMAND_SECRET_FIELDS = new Set([
     'url',
     'webhook_url'
 ]);
-const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_DEVICE_NAME_LENGTH = 80;
 const MAX_RETURNED_DEVICES = 20;
 const MAX_RETURNED_FEEDBACK = 200;
@@ -35,9 +36,14 @@ const URL_COMMAND_FIELDS = new Set(['url', 'webhook_url']);
 const BLOCKED_OUTBOUND_HOST_RE = /^(localhost|127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|0\.0\.0\.0|::1$|::$|fc|fd|fe80:)/i;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TELEGRAM_BOT_TOKEN_RE = /^\d{6,16}:[A-Za-z0-9_-]{24,96}$/;
+const TELEGRAM_CHAT_ID_RE = /^-?\d{1,20}$|^@[A-Za-z0-9_]{5,64}$/;
+const NOTION_TOKEN_RE = /^[A-Za-z0-9_=-]{32,256}$/;
+const NOTION_DATABASE_ID_RE = /^[0-9a-f]{32}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F]/g;
 const OPENCLAW_TOKEN_BYTES = 32;
 const OPENCLAW_TOKEN_PREFIX = 'resin_oclaw_';
+const GOOGLE_CALENDAR_CONNECT_COOKIE = 'resin_google_calendar_connect_user';
 
 function generateOpenclawToken(): string {
     const bytes = new Uint8Array(OPENCLAW_TOKEN_BYTES);
@@ -86,6 +92,12 @@ function normalizeCommandField(key: string, value: unknown): string | null {
         }
     }
 
+    if (key === 'email_address' && !EMAIL_RE.test(trimmed)) return null;
+    if (key === 'bot_token' && !TELEGRAM_BOT_TOKEN_RE.test(trimmed)) return null;
+    if (key === 'chat_id' && !TELEGRAM_CHAT_ID_RE.test(trimmed)) return null;
+    if (key === 'api_key' && !NOTION_TOKEN_RE.test(trimmed)) return null;
+    if (key === 'database_id' && !NOTION_DATABASE_ID_RE.test(trimmed)) return null;
+
     return trimmed;
 }
 
@@ -115,11 +127,13 @@ function hourFromTime(value: FormDataEntryValue | null, fallback: number): numbe
     return Number(value.slice(0, 2));
 }
 
-function sanitizeCommandConfig(config: Record<string, unknown> | null | undefined) {
+function sanitizeCommandConfig(commandType: string, config: Record<string, unknown> | null | undefined) {
     const visibleConfig: Record<string, unknown> = {};
     const configuredFields: string[] = [];
+    const allowedFields = COMMAND_FIELDS[commandType] ?? new Set<string>();
 
     for (const [key, value] of Object.entries(config ?? {})) {
+        if (!allowedFields.has(key)) continue;
         if (COMMAND_SECRET_FIELDS.has(key)) {
             if (value) configuredFields.push(key);
         } else {
@@ -217,65 +231,74 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, getUser },
 		.eq('user_id', user.id)
 		.order('created_at', { ascending: true })
 		.limit(MAX_RETURNED_COMMAND_CONFIGS);
-
+    let commandConfigsLoadFailed = Boolean(commandConfigsError);
     const safeCommandConfigs = (commandConfigs || []).map((configRow) => {
-        const { visibleConfig, configuredFields } = sanitizeCommandConfig(configRow.config);
-        return {
-            ...configRow,
-            config: visibleConfig,
-            configured_fields: configuredFields
-        };
+        try {
+            const { config } = decryptCommandConfig(configRow.config);
+            const { visibleConfig, configuredFields } = sanitizeCommandConfig(configRow.command_type, config);
+            return {
+                ...configRow,
+                config: visibleConfig,
+                configured_fields: configuredFields
+            };
+        } catch {
+            commandConfigsLoadFailed = true;
+            console.warn('[account:load] Command credentials could not be decrypted');
+            return {
+                ...configRow,
+                config: {},
+                configured_fields: []
+            };
+        }
     });
 
-	// Load friends and friend requests
-	const { data: friends, error: friendsError } = await supabase
-		.from('friends')
-		.select(`
-			id,
-			user_id_1,
-			user_id_2,
-			user1:profiles!friends_user_id_1_fkey(username, full_name),
-			user2:profiles!friends_user_id_2_fkey(username, full_name),
-			created_at
-		`)
-		.or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`)
-		.limit(MAX_RETURNED_FRIENDS);
-
-	// Load incoming friend requests
-	const { data: incomingRequests, error: incomingRequestsError } = await supabase
-		.from('friend_requests')
-		.select(`
-			id,
-			fromProfile:profiles!friend_requests_from_user_id_fkey(username, full_name),
-			created_at
-		`)
-		.eq('to_user_id', user.id)
-		.order('created_at', { ascending: false })
-		.limit(MAX_RETURNED_FRIEND_REQUESTS);
-
-	// Load outgoing friend requests
-	const { data: outgoingRequests, error: outgoingRequestsError } = await supabase
-		.from('friend_requests')
-		.select(`
-			id,
-			toProfile:profiles!friend_requests_to_user_id_fkey(username, full_name),
-			created_at
-		`)
-		.eq('from_user_id', user.id)
-		.order('created_at', { ascending: false })
-		.limit(MAX_RETURNED_FRIEND_REQUESTS);
-
-	// Transform friends data - Supabase joins with FK aliases return array or single object
-	const friendsList = (friends || []).map((friendship: any) => {
-		const isFriend1 = friendship.user_id_1 === user.id;
-		const p1 = Array.isArray(friendship.user1) ? friendship.user1[0] : friendship.user1;
-		const p2 = Array.isArray(friendship.user2) ? friendship.user2[0] : friendship.user2;
-		const friendProfile = isFriend1 ? p2 : p1;
+	const [friendsResponse, incomingResponse, outgoingResponse] = await Promise.all([
+		supabase
+			.from('friendships')
+			.select('id, requester_id, addressee_id, created_at')
+			.or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
+			.eq('status', 'accepted')
+			.order('created_at', { ascending: false })
+			.limit(MAX_RETURNED_FRIENDS),
+		supabase
+			.from('friendships')
+			.select('id, requester_id, created_at')
+			.eq('addressee_id', user.id)
+			.eq('status', 'pending')
+			.order('created_at', { ascending: false })
+			.limit(MAX_RETURNED_FRIEND_REQUESTS),
+		supabase
+			.from('friendships')
+			.select('id, addressee_id, created_at')
+			.eq('requester_id', user.id)
+			.eq('status', 'pending')
+			.order('created_at', { ascending: false })
+			.limit(MAX_RETURNED_FRIEND_REQUESTS)
+	]);
+	const { data: friends, error: friendsError } = friendsResponse;
+	const { data: incomingRequests, error: incomingRequestsError } = incomingResponse;
+	const { data: outgoingRequests, error: outgoingRequestsError } = outgoingResponse;
+	const friendProfileIds = Array.from(new Set([
+		...(friends || []).map((friendship) => friendship.requester_id === user.id
+			? friendship.addressee_id
+			: friendship.requester_id),
+		...(incomingRequests || []).map((request) => request.requester_id),
+		...(outgoingRequests || []).map((request) => request.addressee_id)
+	].filter(Boolean)));
+	const { data: friendProfiles, error: friendProfilesError } = friendProfileIds.length > 0
+		? await supabase.from('profiles').select('id, username, full_name').in('id', friendProfileIds)
+		: { data: [], error: null };
+	const friendNameById = new Map((friendProfiles || []).map((friendProfile) => [
+		friendProfile.id,
+		cleanDisplayName(friendProfile.full_name) || cleanDisplayName(friendProfile.username) || 'Resin user'
+	]));
+	const friendsList = (friends || []).map((friendship) => {
+		const friendId = friendship.requester_id === user.id
+			? friendship.addressee_id
+			: friendship.requester_id;
 		return {
 			id: friendship.id,
-			displayName: cleanDisplayName(friendProfile?.full_name)
-				|| cleanDisplayName(friendProfile?.username)
-				|| 'Resin user',
+			displayName: friendNameById.get(friendId) || 'Resin user',
 			createdAt: friendship.created_at
 		};
 	});
@@ -291,32 +314,26 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, getUser },
 			is_active: device.is_active,
 			last_used_at: device.last_used_at
 			})),
-			commandConfigsLoadFailed: Boolean(commandConfigsError),
+			commandConfigsLoadFailed,
 			commandConfigs: safeCommandConfigs,
-			friendsLoadFailed: Boolean(friendsError || incomingRequestsError || outgoingRequestsError),
+			friendsLoadFailed: Boolean(friendsError || incomingRequestsError || outgoingRequestsError || friendProfilesError),
 			tasteData: {
 			feelingCounts,
 			enjoyedThings,
 			ratingHistory: ratingHistory.reverse() // chronological
 		},
 		friends: friendsList,
-		incomingRequests: (incomingRequests || []).map((req: any) => {
-			const fromProfile = Array.isArray(req.fromProfile) ? req.fromProfile[0] : req.fromProfile;
+		incomingRequests: (incomingRequests || []).map((req) => {
 			return {
 				id: req.id,
-				fromDisplayName: cleanDisplayName(fromProfile?.full_name)
-					|| cleanDisplayName(fromProfile?.username)
-					|| 'Resin user',
+				fromDisplayName: friendNameById.get(req.requester_id) || 'Resin user',
 				createdAt: req.created_at
 			};
 		}),
-		outgoingRequests: (outgoingRequests || []).map((req: any) => {
-			const toProfile = Array.isArray(req.toProfile) ? req.toProfile[0] : req.toProfile;
+		outgoingRequests: (outgoingRequests || []).map((req) => {
 			return {
 				id: req.id,
-				toDisplayName: cleanDisplayName(toProfile?.full_name)
-					|| cleanDisplayName(toProfile?.username)
-					|| 'Resin user',
+				toDisplayName: friendNameById.get(req.addressee_id) || 'Resin user',
 				createdAt: req.created_at
 			};
 		})
@@ -324,12 +341,15 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, getUser },
 };
 
 export const actions: Actions = {
-    signInWithGoogle: async ({ locals: { supabase }, url }) => {
+    signInWithGoogle: async ({ cookies, locals: { supabase, getUser }, url }) => {
+        const user = await getUser();
+        if (!user) return fail(401, { error: 'Unauthorized' });
+
         const { data, error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: `${url.origin}/auth/callback?next=/account`,
-                scopes: 'openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly',
+                redirectTo: `${url.origin}/auth/callback?next=/account&integration=google-calendar`,
+                scopes: 'openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy',
                 queryParams: {
                     access_type: 'offline',
                     prompt: 'consent',
@@ -343,6 +363,13 @@ export const actions: Actions = {
 	        }
 
         if (data.url) {
+            cookies.set(GOOGLE_CALENDAR_CONNECT_COOKIE, user.id, {
+                httpOnly: true,
+                sameSite: 'lax',
+                secure: url.protocol === 'https:',
+                path: '/auth/callback',
+                maxAge: 10 * 60
+            });
             throw redirect(303, data.url)
         }
     },
@@ -428,7 +455,7 @@ export const actions: Actions = {
         const data = await request.formData();
         const deviceId = data.get('device_id')?.toString();
 
-        if (!deviceId || !DEVICE_ID_RE.test(deviceId)) return fail(400, { error: 'Invalid device id' });
+        if (!deviceId || !UUID_RE.test(deviceId)) return fail(400, { error: 'Invalid device id' });
 
         const { data: removedDevice, error } = await supabase
             .from('device_tokens')
@@ -448,8 +475,10 @@ export const actions: Actions = {
         if (!user) return fail(401, { error: 'Unauthorized' });
 
         const formData = await request.formData();
-        const commandType = formData.get('commandType')?.toString();
-        const configJson = formData.get('config')?.toString();
+        const commandTypeValue = formData.get('commandType');
+        const configJsonValue = formData.get('config');
+        const commandType = typeof commandTypeValue === 'string' ? commandTypeValue : null;
+        const configJson = typeof configJsonValue === 'string' ? configJsonValue : null;
 
         if (!commandType || !configJson || configJson.length > MAX_COMMAND_CONFIG_BYTES) {
             return fail(400, { error: 'Missing required fields' });
@@ -464,7 +493,7 @@ export const actions: Actions = {
             }
             const { data: existingConfigRow, error: existingConfigError } = await supabase
                 .from('command_integrations')
-                .select('config')
+                .select('config, enabled')
                 .eq('user_id', user.id)
                 .eq('command_type', commandType)
                 .maybeSingle();
@@ -474,9 +503,11 @@ export const actions: Actions = {
                 return fail(500, { error: 'Failed to save configuration' });
             }
 
-            const config = {
-                ...((existingConfigRow?.config as Record<string, unknown> | null) ?? {})
-            };
+            const { config: existingConfig } = decryptCommandConfig(existingConfigRow?.config);
+            const config: Record<string, string> = {};
+            for (const key of allowedFields) {
+                if (typeof existingConfig[key] === 'string') config[key] = existingConfig[key];
+            }
 
             for (const [key, value] of Object.entries(submittedConfig)) {
                 if (!allowedFields.has(key)) continue;
@@ -490,13 +521,22 @@ export const actions: Actions = {
                 config[key] = normalizedValue;
             }
 
+            for (const key of allowedFields) {
+                if (key === 'channel') continue;
+                const normalizedValue = normalizeCommandField(key, config[key]);
+                if (normalizedValue === null) {
+                    return fail(400, { error: `A valid ${key.replaceAll('_', ' ')} is required` });
+                }
+                config[key] = normalizedValue;
+            }
+
             const { error } = await supabase
                 .from('command_integrations')
                 .upsert({
                     user_id: user.id,
                     command_type: commandType,
-                    config,
-                    enabled: true,
+                    config: encryptCommandConfig(config),
+                    enabled: existingConfigRow?.enabled ?? false,
                     updated_at: new Date().toISOString()
                 }, {
                     onConflict: 'user_id,command_type'
@@ -519,20 +559,25 @@ export const actions: Actions = {
         if (!user) return fail(401, { error: 'Unauthorized' });
 
         const formData = await request.formData();
-        const configId = formData.get('configId')?.toString();
-        const enabled = formData.get('enabled') === 'true';
+        const configIdValue = formData.get('configId');
+        const enabledValue = formData.get('enabled');
+        const configId = typeof configIdValue === 'string' ? configIdValue : null;
+        const enabled = enabledValue === 'true';
 
-        if (!configId) {
-            return fail(400, { error: 'Missing config ID' });
+        if (!configId || !UUID_RE.test(configId) || (enabledValue !== 'true' && enabledValue !== 'false')) {
+            return fail(400, { error: 'Invalid configuration update' });
         }
 
-        const { error } = await supabase
+        const { data: updatedConfig, error } = await supabase
             .from('command_integrations')
             .update({ enabled })
             .eq('id', configId)
-            .eq('user_id', user.id);
+            .eq('user_id', user.id)
+            .select('id')
+            .maybeSingle();
 
         if (error) return fail(500, { error: 'Failed to update configuration' });
+        if (!updatedConfig) return fail(403, { error: 'Configuration not found or insufficient permissions' });
         return { success: true };
     },
 
@@ -541,10 +586,11 @@ export const actions: Actions = {
         if (!user) return fail(401, { error: 'Unauthorized' });
 
         const formData = await request.formData();
-        const configId = formData.get('configId')?.toString();
+        const configIdValue = formData.get('configId');
+        const configId = typeof configIdValue === 'string' ? configIdValue : null;
 
-        if (!configId) {
-            return fail(400, { error: 'Missing config ID' });
+        if (!configId || !UUID_RE.test(configId)) {
+            return fail(400, { error: 'Invalid config ID' });
         }
 
         const { count, error } = await supabase
@@ -587,40 +633,28 @@ export const actions: Actions = {
             return fail(400, { error: 'Cannot add yourself as a friend' });
         }
 
-        const friendUser = { id: friendUserId };
-
-        // Check if already friends
-        const { data: existingFriendship } = await supabase
-            .from('friends')
+        const { data: existingRequest, error: existingRequestError } = await supabase
+            .from('friendships')
             .select('id')
-            .or(`and(user_id_1.eq.${user.id},user_id_2.eq.${friendUser.id}),and(user_id_1.eq.${friendUser.id},user_id_2.eq.${user.id})`)
-            .single();
-
-        if (existingFriendship) {
-            return fail(400, { error: 'Already friends with this user' });
+            .or(`and(requester_id.eq.${user.id},addressee_id.eq.${friendUserId}),and(requester_id.eq.${friendUserId},addressee_id.eq.${user.id})`)
+            .maybeSingle();
+        if (existingRequestError) {
+            console.error('[account:addFriend] friendship lookup failed');
+            return fail(500, { error: 'Failed to send friend request' });
         }
-
-        // Check if request already exists
-        const { data: existingRequest } = await supabase
-            .from('friend_requests')
-            .select('id')
-            .eq('from_user_id', user.id)
-            .eq('to_user_id', friendUser.id)
-            .single();
-
         if (existingRequest) {
             return genericSentResponse;
         }
 
-        // Create friend request
         const { error } = await supabase
-            .from('friend_requests')
+            .from('friendships')
             .insert({
-                from_user_id: user.id,
-                to_user_id: friendUser.id
+                requester_id: user.id,
+                addressee_id: friendUserId,
+                status: 'pending'
             });
 
-        if (error) {
+        if (error && error.code !== '23505') {
             console.error('Error creating friend request');
             return fail(500, { error: 'Failed to send friend request' });
         }
@@ -635,47 +669,22 @@ export const actions: Actions = {
         const formData = await request.formData();
         const requestId = formData.get('request_id')?.toString();
 
-        if (!requestId) {
-            return fail(400, { error: 'Missing request ID' });
+        if (!requestId || !UUID_RE.test(requestId)) {
+            return fail(400, { error: 'Invalid request ID' });
         }
 
-        // Get the request details
         const { data: friendRequest, error: getError } = await supabase
-            .from('friend_requests')
-            .select('from_user_id, to_user_id')
+            .from('friendships')
+            .update({ status: 'accepted' })
             .eq('id', requestId)
-            .eq('to_user_id', user.id)
-            .single();
+            .eq('addressee_id', user.id)
+            .eq('status', 'pending')
+            .select('id')
+            .maybeSingle();
 
-        if (getError || !friendRequest) {
+        if (getError) return fail(500, { error: 'Failed to accept friend request' });
+        if (!friendRequest) {
             return fail(404, { error: 'Friend request not found' });
-        }
-
-        // Create friendship (always store with user_id_1 < user_id_2 lexicographically for consistency)
-        const user1 = friendRequest.from_user_id < friendRequest.to_user_id ? friendRequest.from_user_id : friendRequest.to_user_id;
-        const user2 = friendRequest.from_user_id < friendRequest.to_user_id ? friendRequest.to_user_id : friendRequest.from_user_id;
-
-        const { error: createError } = await supabase
-            .from('friends')
-            .insert({
-                user_id_1: user1,
-                user_id_2: user2
-            });
-
-        if (createError) {
-            console.error('Error creating friendship');
-            return fail(500, { error: 'Failed to accept friend request' });
-        }
-
-        // Delete the request
-        const { error: deleteError } = await supabase
-            .from('friend_requests')
-            .delete()
-            .eq('id', requestId);
-
-        if (deleteError) {
-            console.error('Error deleting request');
-            return fail(500, { error: 'Failed to process friend request' });
         }
 
         return { success: true, message: 'Friend request accepted!' };
@@ -688,16 +697,16 @@ export const actions: Actions = {
         const formData = await request.formData();
         const requestId = formData.get('request_id')?.toString();
 
-        if (!requestId) {
-            return fail(400, { error: 'Missing request ID' });
+        if (!requestId || !UUID_RE.test(requestId)) {
+            return fail(400, { error: 'Invalid request ID' });
         }
 
-        // Verify this is the recipient
         const { count: deleteCount, error: deleteError } = await supabase
-            .from('friend_requests')
+            .from('friendships')
             .delete({ count: 'exact' })
             .eq('id', requestId)
-            .eq('to_user_id', user.id);
+            .eq('addressee_id', user.id)
+            .eq('status', 'pending');
 
         if (deleteError) {
             console.error('Error rejecting request');
@@ -716,30 +725,16 @@ export const actions: Actions = {
         const formData = await request.formData();
         const friendshipId = formData.get('friendship_id')?.toString();
 
-        if (!friendshipId) {
-            return fail(400, { error: 'Missing friendship ID' });
+        if (!friendshipId || !UUID_RE.test(friendshipId)) {
+            return fail(400, { error: 'Invalid friendship ID' });
         }
 
-        // Verify this user is part of the friendship
-        const { data: friendship, error: getError } = await supabase
-            .from('friends')
-            .select('user_id_1, user_id_2')
-            .eq('id', friendshipId)
-            .single();
-
-        if (getError || !friendship) {
-            return fail(404, { error: 'Friendship not found' });
-        }
-
-        if (friendship.user_id_1 !== user.id && friendship.user_id_2 !== user.id) {
-            return fail(403, { error: 'Unauthorized' });
-        }
-
-        // Delete the friendship
         const { count: deleteCount, error: deleteError } = await supabase
-            .from('friends')
+            .from('friendships')
             .delete({ count: 'exact' })
-            .eq('id', friendshipId);
+            .eq('id', friendshipId)
+            .eq('status', 'accepted')
+            .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`);
 
         if (deleteError) {
             console.error('Error removing friend');
@@ -758,16 +753,16 @@ export const actions: Actions = {
         const formData = await request.formData();
         const requestId = formData.get('request_id')?.toString();
 
-        if (!requestId) {
-            return fail(400, { error: 'Missing request ID' });
+        if (!requestId || !UUID_RE.test(requestId)) {
+            return fail(400, { error: 'Invalid request ID' });
         }
 
-        // Delete request if sent by this user
         const { count, error } = await supabase
-            .from('friend_requests')
+            .from('friendships')
             .delete({ count: 'exact' })
             .eq('id', requestId)
-            .eq('from_user_id', user.id);
+            .eq('requester_id', user.id)
+            .eq('status', 'pending');
 
         if (error) {
             console.error('Error canceling request');
@@ -838,9 +833,15 @@ export const actions: Actions = {
 
         const formData = await request.formData();
         const confirmation = formData.get('delete_confirmation')?.toString().trim();
+        const collaborationConfirmation = formData.get('delete_collaboration_confirmation') === 'on';
 
         if (confirmation !== 'DELETE') {
             return fail(400, { error: 'Type DELETE to confirm account deletion.' });
+        }
+        if (!collaborationConfirmation) {
+            return fail(400, {
+                error: 'Confirm that shared groups and boards you created will also be permanently deleted.'
+            });
         }
 
         const { error: deleteUserError } = await deleteUserAccount(user.id);

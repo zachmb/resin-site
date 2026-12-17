@@ -1,6 +1,7 @@
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { adminClient, userHasProAccess } from '$lib/server/auth';
+import { loadGoogleRefreshToken } from '$lib/server/googleCredentials';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BULK_DELETE_SESSION_IDS_BYTES = 4_000;
@@ -18,6 +19,48 @@ function logAmberActionIssue(scope: string, error: unknown) {
 
 function isValidUuid(value: unknown): value is string {
     return typeof value === 'string' && UUID_RE.test(value);
+}
+
+async function removeCalendarEvents(userId: string, eventIds: string[]): Promise<boolean> {
+    if (eventIds.length === 0) return true;
+
+    try {
+        const { getGoogleAccessToken, deleteCalendarEvent } = await import('$lib/services/amber');
+        const accessToken = await getGoogleAccessToken(userId);
+        for (const eventId of new Set(eventIds)) {
+            if (!(await deleteCalendarEvent(accessToken, eventId))) return false;
+        }
+        return true;
+    } catch (error) {
+        logAmberActionIssue('calendar_cleanup_failed', error);
+        return false;
+    }
+}
+
+async function removeSessionProtection(supabase: any, userId: string, sessionIds: string[]): Promise<boolean> {
+    if (sessionIds.length === 0) return true;
+
+    const { error: activeBlockError } = await supabase
+        .from('active_blocks')
+        .delete()
+        .eq('user_id', userId)
+        .in('session_id', sessionIds);
+    if (activeBlockError) {
+        logAmberActionIssue('active_block_cleanup_failed', activeBlockError);
+        return false;
+    }
+
+    const { error: blockingSessionError } = await supabase
+        .from('blocking_sessions')
+        .delete()
+        .eq('user_id', userId)
+        .in('id', sessionIds);
+    if (blockingSessionError) {
+        logAmberActionIssue('blocking_session_cleanup_failed', blockingSessionError);
+        return false;
+    }
+
+    return true;
 }
 
 export const load: PageServerLoad = async ({ locals: { getUser } }) => {
@@ -59,14 +102,14 @@ export const actions: Actions = {
         if (!UUID_RE.test(sessionId)) return { success: false, error: 'Invalid session ID' };
 
         // Check if user has Google credentials connected.
-        const { data: creds, error: credsError } = await adminClient
-            .from('user_credentials')
-            .select('google_refresh_token')
-            .eq('id', user.id)
-            .single();
+        let googleRefreshToken: string | null = null;
+        try {
+            googleRefreshToken = await loadGoogleRefreshToken(user.id);
+        } catch (error) {
+            logAmberActionIssue('activate_credentials_missing', error);
+        }
 
-        if (credsError || !creds?.google_refresh_token) {
-            logAmberActionIssue('activate_credentials_missing', credsError);
+        if (!googleRefreshToken) {
             return {
                 success: false,
                 error: 'Google Calendar not connected',
@@ -76,7 +119,7 @@ export const actions: Actions = {
 
         const { data: sessionCheck, error: sessionCheckError } = await supabase
             .from('amber_sessions')
-            .select('id, user_id')
+            .select('id, user_id, status')
             .eq('id', sessionId)
             .eq('user_id', user.id)
             .single();
@@ -84,17 +127,50 @@ export const actions: Actions = {
         if (sessionCheckError || !sessionCheck) {
             return { success: false, error: 'Session not found or unauthorized' };
         }
+        if (sessionCheck.status === 'scheduled') {
+            return { success: true, alreadyScheduled: true };
+        }
+        if (sessionCheck.status !== 'failed') {
+            return { success: false, error: 'Only failed plans can be reactivated' };
+        }
+
+        const { data: claimedSession, error: claimError } = await supabase
+            .from('amber_sessions')
+            .update({ status: 'processing', updated_at: new Date().toISOString() })
+            .eq('id', sessionId)
+            .eq('user_id', user.id)
+            .eq('status', 'failed')
+            .select('id')
+            .maybeSingle();
+
+        if (claimError) {
+            logAmberActionIssue('activate_claim_failed', claimError);
+            return { success: false, error: 'Failed to start plan activation' };
+        }
+        if (!claimedSession) {
+            return { success: false, error: 'Plan state changed before activation; refresh and try again' };
+        }
+
+        const releaseActivationClaim = async () => {
+            await supabase
+                .from('amber_sessions')
+                .update({ status: 'failed', updated_at: new Date().toISOString() })
+                .eq('id', sessionId)
+                .eq('user_id', user.id)
+                .eq('status', 'processing');
+        };
 
         // FIX: Fetch tasks FIRST to get their times, THEN update session status
         // This prevents iOS from receiving a "scheduled" notification before tasks have valid times
-        const { data: tasks } = await supabase
+        const { data: tasks, error: tasksError } = await supabase
             .from('amber_tasks')
             .select('id, session_id, title, estimated_minutes, start_time, end_time')
             .eq('session_id', sessionId)
             .order('created_at', { ascending: true })
             .limit(MAX_AMBER_SESSION_TASKS);
 
-        if (!tasks || tasks.length === 0) {
+        if (tasksError || !tasks || tasks.length === 0) {
+            await releaseActivationClaim();
             return { success: false, error: 'No tasks found for session' };
         }
 
@@ -141,21 +217,29 @@ export const actions: Actions = {
 
             if (updateError) {
                 logAmberActionIssue('activate_task_update_failed', updateError);
+                await releaseActivationClaim();
                 return { success: false, error: 'Failed to update task times' };
             }
         }
 
         // FIX: NOW update session status only after all tasks have been updated
         // This ensures iOS receives "scheduled" notification only when tasks are ready
-        const { error: sessionError } = await supabase
+        const { data: scheduledSession, error: sessionError } = await supabase
             .from('amber_sessions')
             .update({ status: 'scheduled', updated_at: new Date().toISOString() })
             .eq('id', sessionId)
-            .eq('user_id', user.id);
+            .eq('user_id', user.id)
+            .eq('status', 'processing')
+            .select('id')
+            .maybeSingle();
 
         if (sessionError) {
             logAmberActionIssue('activate_session_update_failed', sessionError);
+            await releaseActivationClaim();
             return { success: false, error: 'Failed to update session' };
+        }
+        if (!scheduledSession) {
+            return { success: false, error: 'Plan state changed before activation; refresh and try again' };
         }
 
         // Create blocking session entry to trigger extension blocking during task times
@@ -165,17 +249,19 @@ export const actions: Actions = {
             const lastTask = tasks[tasks.length - 1];
 
             if (firstTask && lastTask) {
-                const sessionStartTime = firstTask.start_time || taskUpdates[0]?.startTime;
-                const sessionEndTime = lastTask.end_time || taskUpdates[taskUpdates.length - 1]?.endTime;
+                const sessionStartTime = taskUpdates[0]?.startTime;
+                const sessionEndTime = taskUpdates[taskUpdates.length - 1]?.endTime;
 
                 if (sessionStartTime && sessionEndTime) {
-                    await supabase.from('blocking_sessions').insert({
+                    const { error: blockingSessionError } = await supabase.from('blocking_sessions').upsert({
+                        id: sessionId,
                         user_id: user.id,
                         start_time: sessionStartTime,
                         end_time: sessionEndTime,
                         is_active: true,
                         title: `Amber Session: ${tasks[0]?.title || 'Focus'}`
                     });
+                    if (blockingSessionError) throw blockingSessionError;
                 }
             }
 
@@ -224,15 +310,27 @@ export const actions: Actions = {
         if (!UUID_RE.test(sessionId)) return { success: false, error: 'Invalid session ID' };
 
         // Verify ownership and fetch session details
-        const { data: sessionCheck } = await supabase
+        const { data: sessionCheck, error: sessionLookupError } = await supabase
             .from('amber_sessions')
-            .select('id, display_title, created_at, amber_tasks(*)')
+            .select('id, display_title, created_at, status, amber_tasks(*)')
             .eq('id', sessionId)
             .eq('user_id', user.id)
             .single();
 
-        if (!sessionCheck) {
+        if (sessionLookupError || !sessionCheck) {
             return { success: false, error: 'Session not found or unauthorized' };
+        }
+        if (sessionCheck.status === 'completed') {
+            if (!(await removeSessionProtection(supabase, user.id, [sessionId]))) {
+                return { success: false, error: 'The plan is complete, but browser protection could not be disabled. Please try again.' };
+            }
+            return { success: true, alreadyCompleted: true, reward: null, suggestRecovery: false };
+        }
+        if (!['scheduled', 'accepted', 'active'].includes(sessionCheck.status)) {
+            return { success: false, error: 'Session cannot be completed from its current state' };
+        }
+        if (!(await removeSessionProtection(supabase, user.id, [sessionId]))) {
+            return { success: false, error: 'Browser protection could not be disabled. Please try again before completing the plan.' };
         }
 
         // Calculate session duration in minutes
@@ -241,48 +339,21 @@ export const actions: Actions = {
         const durationMinutes = Math.round((new Date(sessionEnd).getTime() - new Date(sessionStart).getTime()) / (1000 * 60));
 
         // Update session status to 'completed'
-        const { error } = await supabase
+        const { data: completedSession, error } = await supabase
             .from('amber_sessions')
             .update({ status: 'completed', updated_at: new Date().toISOString() })
             .eq('id', sessionId)
-            .eq('user_id', user.id);
+            .eq('user_id', user.id)
+            .eq('status', sessionCheck.status)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logAmberActionIssue('complete_session_update_failed', error);
             return { success: false, error: 'Failed to complete plan' };
         }
-
-        // Clean up associated blocking sessions (extension blocking)
-        // Mark them as inactive since the session is complete
-        try {
-	            const { data: tasks } = await supabase
-	                .from('amber_tasks')
-	                .select('start_time, end_time')
-	                .eq('session_id', sessionId);
-
-            if (tasks && tasks.length > 0) {
-                const firstTask = tasks[0];
-                const lastTask = tasks[tasks.length - 1];
-
-                if (firstTask?.start_time && lastTask?.end_time) {
-                    await supabase
-                        .from('blocking_sessions')
-                        .update({ is_active: false })
-                        .eq('user_id', user.id)
-                        .gte('start_time', new Date(firstTask.start_time).toISOString())
-                        .lte('end_time', new Date(lastTask.end_time).toISOString())
-                        .eq('is_active', true);
-                }
-            }
-
-            // Cancel active blocks for real-time extension Sync
-            await supabase
-                .from('active_blocks')
-                .update({ cancelled_by_user_at: new Date().toISOString() })
-                .eq('session_id', sessionId)
-                .is('cancelled_by_user_at', null);
-        } catch (blockingErr) {
-            logAmberActionIssue('complete_blocking_cleanup_warning', blockingErr);
+        if (!completedSession) {
+            return { success: false, error: 'Session state changed before completion; refresh and try again' };
         }
 
         // Apply gamification rewards (variable stones, forest health, streak)
@@ -327,71 +398,89 @@ export const actions: Actions = {
         if (!UUID_RE.test(sessionId)) return { success: false, error: 'Invalid session ID' };
 
         // Verify ownership before updating
-        const { data: sessionCheck } = await supabase
+        const { data: sessionCheck, error: sessionLookupError } = await supabase
             .from('amber_sessions')
-            .select('id')
+            .select('id, status, amber_tasks(calendar_event_id)')
             .eq('id', sessionId)
             .eq('user_id', user.id)
             .single();
 
-        if (!sessionCheck) {
+        if (sessionLookupError || !sessionCheck) {
             return { success: false, error: 'Session not found or unauthorized' };
         }
-
-        // Update session status to 'canceled'
-        const { error } = await supabase
-            .from('amber_sessions')
-            .update({ status: 'canceled', updated_at: new Date().toISOString() })
-            .eq('id', sessionId)
-            .eq('user_id', user.id);
-
-        if (error) {
-            logAmberActionIssue('cancel_session_update_failed', error);
-            return { success: false, error: 'Failed to cancel plan' };
+        const alreadyCanceled = sessionCheck.status === 'canceled';
+        if (sessionCheck.status === 'completed') {
+            return { success: false, error: 'Completed sessions cannot be canceled' };
         }
 
         // Clean up associated blocking sessions (extension blocking)
         try {
-	            const { data: tasks } = await supabase
-	                .from('amber_tasks')
-	                .select('start_time, end_time')
-	                .eq('session_id', sessionId);
-
-            if (tasks && tasks.length > 0) {
-                const firstTask = tasks[0];
-                const lastTask = tasks[tasks.length - 1];
-
-                if (firstTask?.start_time && lastTask?.end_time) {
-                    await supabase
-                        .from('blocking_sessions')
-                        .delete()
-                        .eq('user_id', user.id)
-                        .gte('start_time', new Date(firstTask.start_time).toISOString())
-                        .lte('end_time', new Date(lastTask.end_time).toISOString())
-                        .eq('is_active', true);
-                }
-            }
+            const { error: blockingSessionError } = await supabase
+                .from('blocking_sessions')
+                .delete()
+                .eq('id', sessionId)
+                .eq('user_id', user.id);
+            if (blockingSessionError) throw blockingSessionError;
 
             // Cancel active blocks for real-time extension Sync
-            await supabase
+            const { error: activeBlockError } = await supabase
                 .from('active_blocks')
                 .update({ cancelled_by_user_at: new Date().toISOString() })
                 .eq('session_id', sessionId)
+                .eq('user_id', user.id)
                 .is('cancelled_by_user_at', null);
+            if (activeBlockError) throw activeBlockError;
         } catch (blockingErr) {
-            logAmberActionIssue('cancel_blocking_cleanup_warning', blockingErr);
+            logAmberActionIssue('cancel_blocking_cleanup_failed', blockingErr);
+            return {
+                success: false,
+                error: 'Could not disable browser protection for this plan. Please try again.'
+            };
+        }
+
+        const calendarEventIds = Array.from(new Set(
+            (Array.isArray(sessionCheck.amber_tasks) ? sessionCheck.amber_tasks : [])
+                .map((task: any) => task.calendar_event_id)
+                .filter((eventId: unknown): eventId is string => typeof eventId === 'string' && eventId.length > 0)
+        ));
+        if (!(await removeCalendarEvents(user.id, calendarEventIds))) {
+            return {
+                success: false,
+                error: 'Could not remove this plan from Google Calendar. Please try again.'
+            };
+        }
+
+        if (!alreadyCanceled) {
+            const { data: canceledSession, error } = await supabase
+                .from('amber_sessions')
+                .update({ status: 'canceled', updated_at: new Date().toISOString() })
+                .eq('id', sessionId)
+                .eq('user_id', user.id)
+                .eq('status', sessionCheck.status)
+                .select('id')
+                .maybeSingle();
+
+            if (error) {
+                logAmberActionIssue('cancel_session_update_failed', error);
+                return { success: false, error: 'Failed to cancel plan' };
+            }
+            if (!canceledSession) {
+                return { success: false, error: 'Plan state changed before cancellation; refresh and try again' };
+            }
         }
 
         // Apply forest decay for breaking focus (loss aversion mechanic)
-        try {
-            const { applyForestDecay } = await import('$lib/services/gamification');
-            await applyForestDecay(user.id, sessionId, 0);
-        } catch (decayError) {
-            logAmberActionIssue('cancel_forest_decay_warning', decayError);
-            // Continue even if decay fails
+        if (!alreadyCanceled) {
+            try {
+                const { applyForestDecay } = await import('$lib/services/gamification');
+                await applyForestDecay(user.id, sessionId, 0);
+            } catch (decayError) {
+                logAmberActionIssue('cancel_forest_decay_warning', decayError);
+                // Continue even if decay fails
+            }
         }
 
-        return { success: true };
+        return { success: true, alreadyCanceled };
     },
 
     delete: async ({ request, locals: { getAuthenticatedSupabase, getUser } }) => {
@@ -420,7 +509,22 @@ export const actions: Actions = {
             // It's an amber session - clean up calendar events and delete
             const calendarEventIds = (amberSession.amber_tasks || [])
                 .map((t: any) => t.calendar_event_id)
-                .filter(Boolean);
+                .filter((eventId: unknown): eventId is string => typeof eventId === 'string' && eventId.length > 0);
+
+            if (!(await removeCalendarEvents(user.id, calendarEventIds))) {
+                return {
+                    success: false,
+                    error: 'Could not remove this session from Google Calendar. Please try again.',
+                    code: 'CALENDAR_DELETE_FAILED'
+                };
+            }
+            if (!(await removeSessionProtection(supabase, user.id, [sessionId]))) {
+                return {
+                    success: false,
+                    error: 'Could not remove browser protection for this session. Please try again.',
+                    code: 'PROTECTION_DELETE_FAILED'
+                };
+            }
 
             const { count, error: deleteError } = await supabase
                 .from('amber_sessions')
@@ -436,18 +540,6 @@ export const actions: Actions = {
             // RLS SILENT FAILURE DETECTION
             if (!count || count === 0) {
                 return { success: false, error: 'Could not delete session. Check your permissions.', code: 'RLS_SILENT_FAILURE' };
-            }
-
-            if (calendarEventIds.length > 0) {
-                try {
-                    const { getGoogleAccessToken, deleteCalendarEvent } = await import('$lib/services/amber');
-                    const gToken = await getGoogleAccessToken(user.id);
-                    for (const eventId of calendarEventIds) {
-                        await deleteCalendarEvent(gToken, eventId);
-                    }
-                } catch (calErr) {
-                    logAmberActionIssue('delete_calendar_cleanup_warning', calErr);
-                }
             }
 
             // Recalculate stones
@@ -470,21 +562,12 @@ export const actions: Actions = {
             .single();
 
         if (focusSession) {
-            // It's a focus session - just delete it
-            const { count, error: deleteError } = await supabase
-                .from('blocking_sessions')
-                .delete({ count: 'exact' })
-                .eq('id', sessionId)
-                .eq('user_id', user.id);
-
-            if (deleteError) {
-                logAmberActionIssue('delete_focus_failed', deleteError);
-                return { success: false, error: 'Failed to delete session', code: 'DB_ERROR' };
-            }
-
-            // RLS SILENT FAILURE DETECTION
-            if (!count || count === 0) {
-                return { success: false, error: 'Could not delete focus session. Check your permissions.', code: 'RLS_SILENT_FAILURE' };
+            if (!(await removeSessionProtection(supabase, user.id, [sessionId]))) {
+                return {
+                    success: false,
+                    error: 'Could not remove browser protection for this focus session. Please try again.',
+                    code: 'PROTECTION_DELETE_FAILED'
+                };
             }
 
             return { success: true };
@@ -505,15 +588,21 @@ export const actions: Actions = {
         if (!planId) return fail(400, { error: 'Missing plan ID' });
         if (!isValidUuid(planId)) return fail(400, { error: 'Invalid plan ID' });
 
-        const { error } = await supabase
+        const { data: acceptedPlan, error } = await supabase
             .from('joint_amber_plans')
             .update({ status: 'accepted' })
             .eq('id', planId)
-            .eq('collaborator_id', user.id);
+            .eq('collaborator_id', user.id)
+            .eq('status', 'pending')
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logAmberActionIssue('joint_accept_failed', error);
             return fail(500, { error: 'Failed to accept plan' });
+        }
+        if (!acceptedPlan) {
+            return fail(409, { error: 'This plan is no longer pending' });
         }
 
         return { success: true };
@@ -530,15 +619,21 @@ export const actions: Actions = {
         if (!planId) return fail(400, { error: 'Missing plan ID' });
         if (!isValidUuid(planId)) return fail(400, { error: 'Invalid plan ID' });
 
-        const { error } = await supabase
+        const { data: declinedPlan, error } = await supabase
             .from('joint_amber_plans')
             .update({ status: 'declined' })
             .eq('id', planId)
-            .eq('collaborator_id', user.id);
+            .eq('collaborator_id', user.id)
+            .eq('status', 'pending')
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logAmberActionIssue('joint_decline_failed', error);
             return fail(500, { error: 'Failed to decline plan' });
+        }
+        if (!declinedPlan) {
+            return fail(409, { error: 'This plan is no longer pending' });
         }
 
         return { success: true };
@@ -571,22 +666,23 @@ export const actions: Actions = {
             return fail(400, { error: 'Plan must be accepted by both users first' });
         }
 
-        // Update status to processing
-        await supabase
-            .from('joint_amber_plans')
-            .update({ status: 'processing' })
-            .eq('id', planId);
-
         // For now, just mark as scheduled (full pipeline requires DeepSeek integration)
         // In a full implementation, this would call runJointActivationPipeline
-        const { error } = await supabase
+        const { data: scheduledPlan, error } = await supabase
             .from('joint_amber_plans')
             .update({ status: 'scheduled', updated_at: new Date().toISOString() })
-            .eq('id', planId);
+            .eq('id', planId)
+            .eq('initiator_id', user.id)
+            .eq('status', 'accepted')
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logAmberActionIssue('joint_activate_failed', error);
             return fail(500, { error: 'Failed to activate plan' });
+        }
+        if (!scheduledPlan) {
+            return fail(409, { error: 'Plan state changed before activation; refresh and try again' });
         }
 
         return { success: true };
@@ -603,15 +699,38 @@ export const actions: Actions = {
         if (!planId) return fail(400, { error: 'Missing plan ID' });
         if (!isValidUuid(planId)) return fail(400, { error: 'Invalid plan ID' });
 
-        const { error } = await supabase
+        const { data: plan, error: lookupError } = await supabase
+            .from('joint_amber_plans')
+            .select('id, status')
+            .eq('id', planId)
+            .or(`initiator_id.eq.${user.id},collaborator_id.eq.${user.id}`)
+            .single();
+
+        if (lookupError || !plan) {
+            return fail(404, { error: 'Plan not found or unauthorized' });
+        }
+        if (plan.status === 'canceled') {
+            return { success: true, alreadyCanceled: true };
+        }
+        if (!['pending', 'accepted', 'processing', 'scheduled'].includes(plan.status)) {
+            return fail(409, { error: 'This plan cannot be canceled from its current state' });
+        }
+
+        const { data: canceledPlan, error } = await supabase
             .from('joint_amber_plans')
             .update({ status: 'canceled', updated_at: new Date().toISOString() })
             .eq('id', planId)
-            .or(`initiator_id.eq.${user.id},collaborator_id.eq.${user.id}`);
+            .or(`initiator_id.eq.${user.id},collaborator_id.eq.${user.id}`)
+            .eq('status', plan.status)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
             logAmberActionIssue('joint_cancel_failed', error);
             return fail(500, { error: 'Failed to cancel plan' });
+        }
+        if (!canceledPlan) {
+            return fail(409, { error: 'Plan state changed before cancellation; refresh and try again' });
         }
 
         return { success: true };
@@ -1046,7 +1165,14 @@ export const actions: Actions = {
         // 1. Capture Calendar events before deleting the sessions
         const calendarEventIds = sessionsData.flatMap((s: any) =>
             (s.amber_tasks || []).map((t: any) => t.calendar_event_id)
-        ).filter(Boolean);
+        ).filter((eventId: unknown): eventId is string => typeof eventId === 'string' && eventId.length > 0);
+
+        if (!(await removeCalendarEvents(user.id, calendarEventIds))) {
+            return { success: false, error: 'Could not remove all sessions from Google Calendar. Please try again.' };
+        }
+        if (!(await removeSessionProtection(supabase, user.id, sessionIds))) {
+            return { success: false, error: 'Could not remove browser protection for all sessions. Please try again.' };
+        }
 
         // 2. Delete from database
         const { count, error: deleteError } = await supabase
@@ -1061,19 +1187,6 @@ export const actions: Actions = {
         }
         if (count !== sessionsData.length) {
             return { success: false, error: 'Not all sessions could be deleted' };
-        }
-
-        // 3. Clean up external Calendar events only after database deletion succeeds
-        if (calendarEventIds.length > 0) {
-            try {
-                const { getGoogleAccessToken, deleteCalendarEvent } = await import('$lib/services/amber');
-                const gToken = await getGoogleAccessToken(user.id);
-                for (const eventId of calendarEventIds) {
-                    await deleteCalendarEvent(gToken, eventId);
-                }
-            } catch (calErr) {
-                logAmberActionIssue('bulk_delete_calendar_cleanup_warning', calErr);
-            }
         }
 
         return { success: true };
@@ -1121,7 +1234,14 @@ export const actions: Actions = {
         const calendarEventIds = sessionsData
             .filter((s: any) => sessionIdsToDelete.includes(s.id))
             .flatMap((s: any) => (s.amber_tasks || []).map((t: any) => t.calendar_event_id))
-            .filter(Boolean);
+            .filter((eventId: unknown): eventId is string => typeof eventId === 'string' && eventId.length > 0);
+
+        if (!(await removeCalendarEvents(user.id, calendarEventIds))) {
+            return { success: false, error: 'Could not remove all sessions from Google Calendar. Please try again.' };
+        }
+        if (!(await removeSessionProtection(supabase, user.id, sessionIdsToDelete))) {
+            return { success: false, error: 'Could not remove browser protection for all sessions. Please try again.' };
+        }
 
         // 2. Delete from database
         const { count, error: deleteError } = await supabase
@@ -1136,19 +1256,6 @@ export const actions: Actions = {
         }
         if (count !== sessionIdsToDelete.length) {
             return { success: false, error: 'Not all sessions for that day could be deleted' };
-        }
-
-        // 3. Clean up external Calendar events only after database deletion succeeds
-        if (calendarEventIds.length > 0) {
-            try {
-                const { getGoogleAccessToken, deleteCalendarEvent } = await import('$lib/services/amber');
-                const gToken = await getGoogleAccessToken(user.id);
-                for (const eventId of calendarEventIds) {
-                    await deleteCalendarEvent(gToken, eventId);
-                }
-            } catch (calErr) {
-                logAmberActionIssue('clear_day_calendar_cleanup_warning', calErr);
-            }
         }
 
         return { success: true };

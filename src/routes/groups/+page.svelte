@@ -128,7 +128,18 @@
         </div>
     {/if}
 
-    {#if groups.length === 0}
+    {#if data.groupsLoadFailed}
+        <div class="empty-state" role="alert">
+            <div class="text-center space-y-4 flex flex-col items-center">
+                <Users class="w-16 h-16 text-resin-earth/30" />
+                <div>
+                    <p class="text-lg font-semibold text-resin-charcoal">Groups couldn't be loaded</p>
+                    <p class="text-sm text-resin-earth/60 mt-1">Your groups are still safe. Refresh to try again.</p>
+                </div>
+                <button class="btn-submit" onclick={() => window.location.reload()}>Try again</button>
+            </div>
+        </div>
+    {:else if groups.length === 0}
         <div class="empty-state">
             <div class="text-center space-y-4 flex flex-col items-center">
                 <Users class="w-16 h-16 text-resin-earth/30" />
@@ -159,8 +170,13 @@
 
                         <div class="group-stats-row">
                             <div class="stat">
-                                <span class="stat-number">{group.members.length}</span>
-                                <span class="stat-label">Member{group.members.length !== 1 ? 's' : ''}</span>
+                                {#if group.membersLoadFailed}
+                                    <span class="stat-number" title="Member list unavailable">—</span>
+                                    <span class="stat-label">Members unavailable</span>
+                                {:else}
+                                    <span class="stat-number">{group.members.length}</span>
+                                    <span class="stat-label">Member{group.members.length !== 1 ? 's' : ''}</span>
+                                {/if}
                             </div>
                             <div class="stat">
                                 <span class="stat-label-small">Joined</span>
@@ -168,6 +184,7 @@
                             </div>
                         </div>
 
+                        {#if !group.membersLoadFailed}
                         <div class="group-stats-secondary">
                             <p class="text-xs font-semibold text-resin-earth/50 uppercase tracking-wider mb-3">Member Streaks</p>
                             <div class="member-streaks-list">
@@ -184,6 +201,7 @@
                                 {/if}
                             </div>
                         </div>
+                        {/if}
 
                         <div class="card-footer">
                             <span class="view-link">View Group →</span>

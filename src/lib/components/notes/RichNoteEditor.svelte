@@ -52,7 +52,7 @@
 	        {placeholder}
 	        oninput={handleInput}
         onchange={handleChange}
-        class="relative z-10 w-full h-full resize-none font-sans text-[17px] leading-relaxed bg-transparent focus:outline-none px-8 sm:px-12 py-6 text-[#2B4634] placeholder:text-[#5C4B3C]/60 {classList}"
-        style="caret-color: #2B4634;"
+        class="relative z-10 w-full h-full resize-none text-base leading-relaxed bg-transparent focus:outline-none px-6 sm:px-10 py-6 text-resin-charcoal placeholder:text-resin-muted {classList}"
+        style="caret-color: #C98042;"
     ></textarea>
 </div>

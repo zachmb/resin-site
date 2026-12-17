@@ -1,5 +1,6 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
+    import { Users } from 'lucide-svelte';
 
     let { data } = $props();
     let isJoining = $state(false);
@@ -11,7 +12,7 @@
 
 <main class="join-container">
     <div class="join-card">
-        <div class="join-icon">👥</div>
+        <div class="join-icon"><Users size={18} strokeWidth={1.5} /></div>
         <h1 class="join-title">Join {data.groupName}</h1>
         <p class="join-message">You've been invited to join this focus group</p>
 
@@ -22,7 +23,7 @@
             };
         }} class="join-form">
             <button type="submit" class="btn-join" disabled={isJoining}>
-                {isJoining ? 'Joining...' : 'Accept & Join'}
+                {isJoining ? 'Joining…' : 'Join group'}
             </button>
         </form>
 
@@ -36,59 +37,70 @@
         align-items: center;
         justify-content: center;
         min-height: 100vh;
-        background: linear-gradient(135deg, rgba(43, 70, 52, 0.05), rgba(217, 119, 6, 0.03));
+        background: #F5F0E8;
         padding: 20px;
     }
 
     .join-card {
-        background: white;
+        background: #FDFBF7;
         border-radius: 16px;
-        padding: 48px 40px;
+        padding: 40px 32px;
         max-width: 400px;
         width: 100%;
         text-align: center;
-        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
-        border: 1px solid rgba(43, 70, 52, 0.1);
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     }
 
     .join-icon {
-        font-size: 48px;
-        margin-bottom: 24px;
+        width: 40px;
+        height: 40px;
+        margin: 0 auto 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: #EFE9DF;
+        color: #5E554A;
     }
 
     .join-title {
-        font-size: 24px;
-        font-weight: 700;
-        color: #2b4634;
+        font-family: var(--font-serif);
+        font-size: 28px;
+        font-weight: 400;
+        color: #25231F;
         margin: 0 0 12px 0;
     }
 
     .join-message {
         font-size: 16px;
-        color: rgba(43, 70, 52, 0.7);
+        color: #5E554A;
         margin: 0 0 32px 0;
     }
 
     .join-form {
-        margin-bottom: 16px;
+        margin-bottom: 12px;
     }
 
     .btn-join {
         width: 100%;
-        padding: 14px;
-        background: linear-gradient(135deg, #2b4634, #1f3226);
+        padding: 12px;
+        background: #25231F;
         color: white;
         border: none;
         border-radius: 8px;
-        font-size: 16px;
-        font-weight: 700;
+        font-size: 15px;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-join:hover:not(:disabled) {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(43, 70, 52, 0.3);
+        background: #365744;
+    }
+
+    .btn-join:active:not(:disabled) {
+        transform: scale(0.98);
     }
 
     .btn-join:disabled {
@@ -98,17 +110,16 @@
 
     .btn-decline {
         display: inline-block;
-        padding: 12px 20px;
-        background: rgba(43, 70, 52, 0.1);
-        color: #2b4634;
+        padding: 8px 16px;
+        color: #5E554A;
         text-decoration: none;
         border-radius: 8px;
-        font-weight: 600;
+        font-weight: 500;
         font-size: 14px;
-        transition: all 0.2s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-decline:hover {
-        background: rgba(43, 70, 52, 0.2);
+        background: #EFE9DF;
     }
 </style>

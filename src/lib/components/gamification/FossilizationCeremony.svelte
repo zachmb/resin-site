@@ -7,78 +7,13 @@
 	export let streakCount: number = 0;
 	export let message: string = '';
 
-	let particleElements: HTMLElement[] = [];
-
 	const celebrationConfig = {
-		standard: {
-			duration: 2000,
-			particles: 20,
-			color: '#8B7355',
-			emoji: '🪨'
-		},
-		bonus: {
-			duration: 3000,
-			particles: 40,
-			color: '#D4A574',
-			emoji: '✨'
-		},
-		rare: {
-			duration: 4000,
-			particles: 60,
-			color: '#FFD700',
-			emoji: '💎'
-		}
+		standard: { duration: 2000, title: 'Session complete' },
+		bonus: { duration: 3000, title: 'Session complete, bonus earned' },
+		rare: { duration: 4000, title: 'Session complete, rare stone' }
 	};
 
 	const config = celebrationConfig[celebrationLevel];
-
-	function createParticles() {
-		if (!isVisible) return;
-
-		const container = document.getElementById('fossilization-container');
-		if (!container) return;
-
-		for (let i = 0; i < config.particles; i++) {
-			const particle = document.createElement('div');
-			particle.innerHTML = config.emoji;
-			particle.style.position = 'fixed';
-			particle.style.left = '50%';
-			particle.style.top = '50%';
-			particle.style.fontSize = `${Math.random() * 20 + 10}px`;
-			particle.style.pointerEvents = 'none';
-			particle.style.opacity = '1';
-			particle.style.zIndex = '9999';
-
-			container.appendChild(particle);
-
-			// Animate particle
-			const angle = (i / config.particles) * Math.PI * 2;
-			const velocity = Math.random() * 3 + 2;
-			const vx = Math.cos(angle) * velocity;
-			const vy = Math.sin(angle) * velocity;
-			let x = 0;
-			let y = 0;
-			let life = 1;
-
-			const animate = () => {
-				x += vx;
-				y += vy;
-				life -= 1 / 60 / (config.duration / 1000);
-
-				particle.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${life})`;
-				particle.style.opacity = String(Math.max(0, life));
-
-				if (life > 0) {
-					requestAnimationFrame(animate);
-				} else {
-					particle.remove();
-				}
-			};
-
-			animate();
-			particleElements.push(particle);
-		}
-	}
 
 	function playHaptic() {
 		if ('vibrate' in navigator) {
@@ -89,7 +24,6 @@
 	onMount(() => {
 		if (isVisible) {
 			playHaptic();
-			createParticles();
 
 			// Auto-hide after duration
 			setTimeout(() => {
@@ -100,36 +34,24 @@
 </script>
 
 {#if isVisible}
-	<div id="fossilization-container" class="ceremony">
-			<!-- Shatter glass effect -->
-			<div class="shatter-overlay" style="--duration: {config.duration}ms">
-				{#each Array(8) as _, i}
-					<div class="shard" style="--index: {i}; --duration: {config.duration}ms"></div>
-				{/each}
+	<div id="fossilization-container" class="ceremony" style="--duration: {config.duration}ms">
+		<div class="panel">
+			<!-- The earned stone: polished amber with depth, a fossil set inside -->
+			<div class="stone" class:stone-rare={celebrationLevel === 'rare'} aria-hidden="true">
+				<svg class="inclusion" viewBox="0 0 40 40" fill="none">
+					<path
+						d="M20 20c0-1.7 1.3-3 3-3s3 1.3 3 3-1.6 4.5-5 4.5-6-2.7-6-6 3.1-7.5 8-7.5 9 3.8 9 9"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+					/>
+				</svg>
 			</div>
 
-			<!-- Fossilization core -->
-			<div class="fossilization-core" style="--duration: {config.duration}ms">
-				<div class="glow" style="--color: {config.color}; --duration: {config.duration}ms"></div>
-				<div class="crystallize" style="--duration: {config.duration}ms">
-				{config.emoji}
-			</div>
-		</div>
-
-		<!-- Celebration text -->
-		<div class="celebration-text" style="--duration: {config.duration}ms">
-			<div class="title">
-				{#if celebrationLevel === 'rare'}
-					GEOLOGICAL MARVEL! 💎
-				{:else if celebrationLevel === 'bonus'}
-					MAGNIFICENT! ✨
-				{:else}
-					SESSION COMPLETE! 🪨
-				{/if}
-			</div>
+			<div class="title">{config.title}</div>
 			<div class="stones">+{stonesEarned} stones</div>
 			{#if streakCount > 1}
-				<div class="streak">🔥 {streakCount}-day streak!</div>
+				<div class="streak">{streakCount}-day streak</div>
 			{/if}
 			{#if message}
 				<div class="message">{message}</div>
@@ -141,195 +63,112 @@
 <style>
 	.ceremony {
 		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		pointer-events: none;
-		z-index: 9998;
+		z-index: var(--z-ceremony, 200);
+		background: rgba(245, 240, 232, 0.6);
+		animation: ceremony-fade var(--duration) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 	}
 
-	.shatter-overlay {
-		position: absolute;
-		width: 100%;
-		height: 100%;
-		overflow: hidden;
+	@keyframes ceremony-fade {
+		0% { opacity: 0; }
+		12% { opacity: 1; }
+		85% { opacity: 1; }
+		100% { opacity: 0; }
 	}
 
-	.shard {
-		position: absolute;
-		background: rgba(139, 115, 85, 0.3);
-		will-change: transform, opacity;
-		animation: shatter var(--duration) ease-out forwards;
-	}
-
-	@keyframes shatter {
-		0% {
-			opacity: 1;
-			clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(200px) rotate(360deg);
-			clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
-		}
-	}
-
-	/* Position shards radially */
-	.shard:nth-child(1) {
-		top: 0;
-		left: 0;
-		width: 50%;
-		height: 50%;
-		transform-origin: 100% 100%;
-	}
-	.shard:nth-child(2) {
-		top: 0;
-		right: 0;
-		width: 50%;
-		height: 50%;
-		transform-origin: 0% 100%;
-	}
-	.shard:nth-child(3) {
-		bottom: 0;
-		left: 0;
-		width: 50%;
-		height: 50%;
-		transform-origin: 100% 0%;
-	}
-	.shard:nth-child(4) {
-		bottom: 0;
-		right: 0;
-		width: 50%;
-		height: 50%;
-		transform-origin: 0% 0%;
-	}
-
-	.fossilization-core {
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
-		z-index: 10000;
-	}
-
-	.glow {
-		position: absolute;
-		width: 200px;
-		height: 200px;
-		border-radius: 50%;
-		background: radial-gradient(circle, var(--color) 0%, transparent 70%);
-		filter: blur(20px);
-		animation: pulse var(--duration) ease-out forwards;
-		opacity: 0.6;
-	}
-
-	@keyframes pulse {
-		0% {
-			transform: scale(0.5);
-			opacity: 0.8;
-		}
-		50% {
-			opacity: 0.4;
-		}
-		100% {
-			transform: scale(2);
-			opacity: 0;
-		}
-	}
-
-	.crystallize {
-		position: relative;
-		z-index: 10001;
-		font-size: 80px;
-		animation: crystallize var(--duration) ease-out forwards;
-		filter: drop-shadow(0 0 20px var(--color, #8B7355));
-	}
-
-	@keyframes crystallize {
-		0% {
-			transform: scale(0) rotate(0deg);
-			opacity: 1;
-			filter: drop-shadow(0 0 40px var(--color, #8B7355));
-		}
-		50% {
-			transform: scale(1.2) rotate(180deg);
-		}
-		100% {
-			transform: scale(1) rotate(360deg);
-			opacity: 0;
-		}
-	}
-
-	.celebration-text {
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
+	.panel {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		min-width: 280px;
+		max-width: 360px;
+		padding: 32px;
+		border-radius: 20px;
+		border: 1px solid rgba(37, 35, 31, 0.08);
+		background: #fdfbf7;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 		text-align: center;
-		z-index: 10002;
-		animation: textFloat var(--duration) ease-out forwards;
-		pointer-events: none;
+		animation: panel-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
-	@keyframes textFloat {
-		0% {
-			opacity: 0;
-			transform: translate(-50%, -50%) scale(0.8);
-		}
-		20% {
-			opacity: 1;
-			transform: translate(-50%, calc(-50% - 20px)) scale(1);
-		}
-		80% {
-			opacity: 1;
-			transform: translate(-50%, calc(-50% - 100px)) scale(1);
-		}
-		100% {
-			opacity: 0;
-			transform: translate(-50%, calc(-50% - 150px)) scale(0.8);
-		}
+	@keyframes panel-rise {
+		from { transform: translateY(8px); }
+		to { transform: translateY(0); }
+	}
+
+	.stone {
+		position: relative;
+		width: 88px;
+		height: 78px;
+		margin-bottom: 24px;
+		display: grid;
+		place-items: center;
+		color: rgba(92, 52, 20, 0.55);
+		border-radius: 46% 54% 48% 52% / 56% 50% 50% 44%;
+		background:
+			radial-gradient(ellipse 36% 26% at 34% 26%, rgba(255, 244, 222, 0.8), rgba(255, 244, 222, 0) 70%),
+			radial-gradient(ellipse 70% 60% at 62% 72%, #8e5222, rgba(142, 82, 34, 0) 75%),
+			radial-gradient(circle at 45% 45%, #e3a25e, #c98042 55%, #a0622c 100%);
+		box-shadow:
+			inset 0 -8px 12px rgba(90, 50, 18, 0.35),
+			inset 0 2px 3px rgba(255, 240, 214, 0.5),
+			0 10px 20px rgba(0, 0, 0, 0.12);
+		animation: stone-settle 500ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+	}
+
+	.stone-rare {
+		width: 104px;
+		height: 92px;
+	}
+
+	.inclusion {
+		width: 44%;
+		height: 44%;
+	}
+
+	@keyframes stone-settle {
+		from { opacity: 0; transform: translateY(8px) scale(0.96); }
+		to { opacity: 1; transform: translateY(0) scale(1); }
 	}
 
 	.title {
-		font-size: 36px;
-		font-weight: bold;
-		color: #8b7355;
-		text-shadow: 0 2px 10px rgba(139, 115, 85, 0.3);
-		margin-bottom: 10px;
-		letter-spacing: 2px;
+		font-family: var(--font-serif);
+		font-size: 24px;
+		font-weight: 400;
+		line-height: 1.2;
+		color: #25231f;
 	}
 
 	.stones {
-		font-size: 28px;
-		color: #d4a574;
-		font-weight: bold;
-		margin: 10px 0;
-		text-shadow: 0 2px 8px rgba(212, 165, 116, 0.3);
+		margin-top: 8px;
+		font-size: 16px;
+		font-weight: 500;
+		color: #9a5f2b;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.streak {
-		font-size: 20px;
-		color: #ff6b6b;
-		margin-top: 8px;
-		animation: streakGlow 0.6s ease-out;
-	}
-
-	@keyframes streakGlow {
-		0% {
-			text-shadow: 0 0 10px #ff6b6b;
-			scale: 1.2;
-		}
-		100% {
-			text-shadow: 0 2px 4px rgba(255, 107, 107, 0.3);
-			scale: 1;
-		}
+		margin-top: 4px;
+		font-size: 14px;
+		color: #5e554a;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.message {
-		font-size: 16px;
-		color: #666;
 		margin-top: 12px;
-		font-style: italic;
+		font-size: 14px;
+		line-height: 20px;
+		color: #5e554a;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.panel,
+		.stone {
+			animation: none;
+		}
 	}
 </style>

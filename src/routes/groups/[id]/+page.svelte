@@ -1,5 +1,6 @@
 <script lang="ts">
     import { invalidateAll } from '$app/navigation';
+    import { ArrowLeft, Calendar, Clock, FileText, Link2, Timer, Trees } from 'lucide-svelte';
 
     let { data, form } = $props();
 
@@ -29,13 +30,13 @@
 
     // Member color palette (deterministic from index)
     const memberColors = [
-        '#f59e0b', // amber
-        '#10b981', // emerald
-        '#3b82f6', // blue
-        '#8b5cf6', // violet
-        '#ec4899', // pink
-        '#14b8a6', // teal
-        '#f97316'  // orange
+        '#C98042', // amber
+        '#365744', // forest
+        '#9A5F2B', // dark amber
+        '#817568', // earth
+        '#4F6B4A', // moss
+        '#6E4F36', // bark
+        '#25231F'  // charcoal
     ];
 
     function getMemberColor(index: number): string {
@@ -101,7 +102,7 @@
         }
     }
 
-    async function handleStartNow(title = 'Group Focus Session', durationMinutes = 25) {
+    async function handleStartNow(title = 'Group focus session', durationMinutes = 25) {
         if (startingNow) return;
 
         startingNow = true;
@@ -174,10 +175,10 @@
     <!-- Header -->
     <div class="group-header">
         <div class="header-top">
-            <a href="/groups" class="back-button">← Back</a>
+            <a href="/groups" class="back-button"><ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" /> Back</a>
             {#if data.userRole === 'admin'}
                 <button class="admin-badge" onclick={() => inviteLinkOpen = !inviteLinkOpen}>
-                    🔗 Share Group
+                    <Link2 size={16} strokeWidth={1.5} aria-hidden="true" /> Share group
                 </button>
             {/if}
         </div>
@@ -185,24 +186,24 @@
         {#if data.group.description}
             <p class="group-description">{data.group.description}</p>
         {/if}
-        <div class="members-count">{data.members.length} member{data.members.length !== 1 ? 's' : ''}</div>
+        <div class="members-count tabular-nums">{data.members.length} member{data.members.length !== 1 ? 's' : ''}</div>
     </div>
 
     {#if data.partialLoadFailed}
-        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-center text-sm text-amber-950" role="alert">
+        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-resin-amber/30 bg-resin-amber/8 px-5 py-4 text-center text-sm text-resin-charcoal" role="alert">
             Some group activity could not be loaded. Avoid making changes until the page refreshes successfully.
-            <button class="ml-2 font-semibold underline" onclick={() => window.location.reload()}>Refresh</button>
+            <button class="ml-2 font-medium underline" onclick={() => window.location.reload()}>Refresh</button>
         </div>
     {/if}
 
     {#if groupActionError}
-        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-center text-sm text-red-800" role="alert">
+        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-resin-error/20 bg-resin-error/8 px-5 py-4 text-center text-sm text-resin-error" role="alert">
             {groupActionError}
         </div>
     {/if}
 
     {#if form?.error}
-        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-center text-sm text-red-800" role="alert">
+        <div class="mx-auto mb-6 max-w-4xl rounded-xl border border-resin-error/20 bg-resin-error/8 px-5 py-4 text-center text-sm text-resin-error" role="alert">
             {form.error}
         </div>
     {/if}
@@ -210,13 +211,13 @@
     {#if inviteLinkOpen && data.userRole === 'admin'}
         <div class="invite-modal">
             <div class="invite-content">
-                <h3>Share Invite Link</h3>
+                <h3>Share invite link</h3>
                 <button
                     class="btn-generate"
                     onclick={handleGenerateInvite}
                     disabled={inviteLoading}
                 >
-                    {inviteLoading ? 'Generating...' : 'Generate Link'}
+                    {inviteLoading ? 'Generating…' : 'Generate link'}
                 </button>
                 {#if inviteLink}
                     <div class="invite-link-box">
@@ -250,19 +251,19 @@
             class="tab-button {activeTab === 'notes' ? 'active' : ''}"
             onclick={() => (activeTab = 'notes')}
         >
-            📝 Notes
+            <FileText size={16} strokeWidth={1.5} aria-hidden="true" /> Notes
         </button>
         <button
             class="tab-button {activeTab === 'forest' ? 'active' : ''}"
             onclick={() => (activeTab = 'forest')}
         >
-            🌲 Forest
+            <Trees size={16} strokeWidth={1.5} aria-hidden="true" /> Forest
         </button>
         <button
             class="tab-button {activeTab === 'focus' ? 'active' : ''}"
             onclick={() => (activeTab = 'focus')}
         >
-            ⏱ Focus
+            <Timer size={16} strokeWidth={1.5} aria-hidden="true" /> Focus
         </button>
     </div>
 
@@ -270,31 +271,31 @@
     {#if activeTab === 'notes'}
         <div class="tab-content">
             <section class="notes-section">
-                <div class="section-title">Collaborative Notes</div>
+                <div class="section-title">Shared notes</div>
                 <form class="add-note-form" onsubmit={(e) => { e.preventDefault(); handleAddNote(); }}>
                     <input
                         type="text"
-                        placeholder="Note title..."
+                        placeholder="Title"
                         bind:value={newNoteTitle}
                         class="note-input"
                         disabled={addingNote}
                     />
                     <textarea
-                        placeholder="What's on your mind?"
+                        placeholder="Write a note"
                         bind:value={newNoteContent}
                         class="note-textarea"
                         disabled={addingNote}
                         rows="3"
                     ></textarea>
                     <div class="note-form-footer">
-                        <select bind:value={newNoteColor} class="note-color-select" disabled={addingNote}>
+                        <select bind:value={newNoteColor} class="note-color-select" disabled={addingNote} aria-label="Note color">
                             <option value="amber">Amber</option>
-                            <option value="green">Green</option>
-                            <option value="blue">Blue</option>
-                            <option value="purple">Purple</option>
+                            <option value="green">Forest</option>
+                            <option value="blue">Stone</option>
+                            <option value="purple">Clay</option>
                         </select>
                         <button type="submit" class="btn-add-note" disabled={addingNote || !newNoteTitle.trim() || !newNoteContent.trim()}>
-                            {addingNote ? 'Adding...' : 'Add Note'}
+                            {addingNote ? 'Adding…' : 'Add note'}
                         </button>
                     </div>
                 </form>
@@ -319,11 +320,11 @@
     {#if activeTab === 'forest'}
         <div class="tab-content">
             <section class="forest-section">
-                <div class="section-title">Shared Forest</div>
+                <div class="section-title">Shared forest</div>
 
                 {#if data.members.length > 0}
                     <div class="member-legend">
-                        <p class="legend-label">Member Colors</p>
+                        <p class="legend-label">Member colors</p>
                         <div class="legend-items">
                             {#each data.members as member, idx (member.userId)}
                                 <div class="legend-item">
@@ -360,13 +361,13 @@
     {#if activeTab === 'focus'}
         <div class="tab-content">
             <section class="focus-section">
-                <div class="section-title">Group Focus Sessions</div>
+                <div class="section-title">Group focus sessions</div>
 
                 {#if data.userRole === 'admin'}
                     <div class="focus-admin-panel">
                         <div class="start-now-panel">
                             <button class="btn-start-now" onclick={() => handleStartNow()} disabled={startingNow}>
-                                {startingNow ? 'Protecting group…' : '⏱ Start Protected Session'}
+                                {startingNow ? 'Protecting group…' : 'Start a protected session'}
                             </button>
                             {#if focusStartError}
                                 <p class="focus-start-error">{focusStartError}</p>
@@ -374,10 +375,10 @@
                         </div>
 
                         <form class="schedule-form" onsubmit={(e) => { e.preventDefault(); handleScheduleSession(); }}>
-                            <h3>Schedule a Reminder</h3>
+                            <h3>Schedule a reminder</h3>
                             <input
                                 type="text"
-                                placeholder="Session title..."
+                                placeholder="Session title"
                                 bind:value={focusTitle}
                                 class="form-input"
                                 disabled={schedulingSession}
@@ -401,7 +402,7 @@
                                 <option value="60">1 hour</option>
                             </select>
                             <button type="submit" class="btn-schedule" disabled={schedulingSession || !focusTitle.trim() || !focusDate || !focusTime}>
-                                {schedulingSession ? 'Saving...' : 'Save Reminder'}
+                                {schedulingSession ? 'Saving…' : 'Save reminder'}
                             </button>
                         </form>
                     </div>
@@ -409,15 +410,15 @@
 
                 {#if data.activeFocusSessions.length > 0}
                     <div class="sessions-list">
-                        <h3 class="sessions-heading">🔴 Active Sessions</h3>
+                        <h3 class="sessions-heading"><span class="amber-drop" aria-hidden="true"></span> Active sessions</h3>
                         {#each data.activeFocusSessions as session (session.id)}
                             <div class="session-card active">
                                 <div class="session-header">
                                     <h4>{session.title}</h4>
-                                    <span class="badge-live">LIVE</span>
+                                    <span class="badge-live"><span class="amber-drop" aria-hidden="true"></span>Live</span>
                                 </div>
                                 <p class="session-time">{formatDateTime(session.start_time)}</p>
-                                <p class="session-duration">{session.duration_minutes}m focus</p>
+                                <p class="session-duration">{session.duration_minutes} min focus</p>
                                 <div class="session-participants">
                                     {session.group_session_participants?.length || 0} joined
                                 </div>
@@ -428,7 +429,7 @@
                                         value={session.id}
                                         class="btn-join"
                                     >
-                                        Join Now
+                                        Join now
                                     </button>
                                 </form>
                             </div>
@@ -438,15 +439,15 @@
 
                 {#if data.missedFocusSessions.length > 0}
                     <div class="sessions-list">
-                        <h3 class="sessions-heading">⏰ Ready to Start</h3>
+                        <h3 class="sessions-heading"><Clock size={16} strokeWidth={1.5} aria-hidden="true" /> Ready to start</h3>
                         {#each data.missedFocusSessions as session (session.id)}
                             <div class="session-card missed">
                                 <div class="session-header">
                                     <h4>{session.title}</h4>
-                                    <span class="badge-waiting">NOT PROTECTED YET</span>
+                                    <span class="badge-waiting">Not protected yet</span>
                                 </div>
                                 <p class="session-time">Was planned for {formatDateTime(session.start_time)}</p>
-                                <p class="session-duration">{session.duration_minutes}m focus</p>
+                                <p class="session-duration">{session.duration_minutes} min focus</p>
                                 <p class="session-warning">This was only a reminder. Start it now to protect everyone’s devices.</p>
                                 {#if data.userRole === 'admin'}
                                     <button
@@ -454,7 +455,7 @@
                                         onclick={() => handleStartNow(session.title, session.duration_minutes)}
                                         disabled={startingNow}
                                     >
-                                        {startingNow ? 'Protecting…' : 'Start Protected Now'}
+                                        {startingNow ? 'Protecting…' : 'Start protected now'}
                                     </button>
                                 {:else}
                                     <p class="session-warning">Ask an admin to start protected focus when the group is ready.</p>
@@ -466,14 +467,14 @@
 
                 {#if data.scheduledFocusSessions.length > 0}
                     <div class="sessions-list">
-                        <h3 class="sessions-heading">📅 Scheduled Sessions</h3>
+                        <h3 class="sessions-heading"><Calendar size={16} strokeWidth={1.5} aria-hidden="true" /> Scheduled sessions</h3>
                         {#each data.scheduledFocusSessions as session (session.id)}
                             <div class="session-card scheduled">
                                 <div class="session-header">
                                     <h4>{session.title}</h4>
                                 </div>
                                 <p class="session-time">{formatDateTime(session.start_time)}</p>
-                                <p class="session-duration">{session.duration_minutes}m focus</p>
+                                <p class="session-duration">{session.duration_minutes} min focus</p>
                                 <form method="POST" class="session-action">
                                     <button
                                         formaction="?/joinSession"
@@ -495,27 +496,13 @@
             </section>
         </div>
     {/if}
-
-    <!-- OLD CONTENT TO REMOVE -->
-    <div style="display: none;">
-        <section class="members-section">
-            <div class="section-header">
-                <div>
-                    <h2 class="text-2xl font-serif font-bold text-resin-charcoal">Group Members</h2>
-                    <p class="text-sm text-resin-earth/60 mt-1">{data.members.length} {data.members.length === 1 ? 'member' : 'members'} focused together</p>
-                </div>
-            </div>
-
-            <!-- Placeholder - old content removed -->
-        </section>
-    </div>
 </div>
 
 <style>
     .group-detail-container {
         max-width: 1200px;
         margin: 0 auto;
-        padding: 40px 20px;
+        padding: 112px 24px 80px;
     }
 
     .group-header {
@@ -529,62 +516,63 @@
         margin-bottom: 20px;
     }
 
-    .back-button {
+    .back-button,
+    .admin-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
         padding: 8px 12px;
-        color: #2b4634;
-        text-decoration: none;
-        border-radius: 6px;
+        border-radius: 8px;
         font-size: 14px;
-        font-weight: 600;
-        transition: all 0.2s;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .back-button {
+        color: #5E554A;
     }
 
     .back-button:hover {
-        background: rgba(43, 70, 52, 0.1);
+        color: #25231F;
+        background: #EFE9DF;
     }
 
     .admin-badge {
-        padding: 8px 16px;
-        background: rgba(217, 119, 6, 0.15);
-        color: #d97706;
-        border: none;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
+        background: #FDFBF7;
+        color: #25231F;
+        border: 1px solid rgba(37, 35, 31, 0.08);
     }
 
     .admin-badge:hover {
-        background: rgba(217, 119, 6, 0.25);
+        background: #EFE9DF;
     }
 
     .group-title {
-        font-size: 2.5rem;
-        font-weight: 700;
-        color: #2b4634;
+        font-family: var(--font-serif);
+        font-size: 40px;
+        line-height: 1.1;
+        font-weight: 400;
+        color: #25231F;
         margin: 0 0 12px 0;
-        font-family: system-ui, -apple-system;
     }
 
     .group-description {
         font-size: 16px;
-        color: rgba(43, 70, 52, 0.7);
+        color: #5E554A;
         margin: 0 0 16px 0;
     }
 
     .members-count {
         font-size: 14px;
-        color: rgba(43, 70, 52, 0.6);
+        color: #7B7266;
     }
 
     .invite-modal {
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.4);
+        inset: 0;
+        background: rgba(37, 35, 31, 0.4);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -592,37 +580,53 @@
     }
 
     .invite-content {
-        background: white;
-        border-radius: 12px;
-        padding: 32px;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
+        padding: 24px;
+        width: 90%;
         max-width: 400px;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
     }
 
     .invite-content h3 {
         margin: 0 0 16px 0;
-        color: #2b4634;
+        color: #25231F;
         font-size: 18px;
-        font-weight: 600;
+        font-weight: 500;
+    }
+
+    .btn-generate,
+    .btn-add-note,
+    .btn-schedule,
+    .btn-start-small {
+        padding: 8px 16px;
+        background: #25231F;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-generate {
         width: 100%;
-        padding: 10px;
-        background: #2b4634;
-        color: white;
-        border: none;
-        border-radius: 6px;
-        font-weight: 600;
-        cursor: pointer;
         margin-bottom: 16px;
     }
 
-    .btn-generate:hover:not(:disabled) {
-        background: #1f3226;
+    .btn-generate:hover:not(:disabled),
+    .btn-add-note:hover:not(:disabled),
+    .btn-schedule:hover:not(:disabled),
+    .btn-start-small:hover:not(:disabled) {
+        background: #365744;
     }
 
-    .btn-generate:disabled {
+    .btn-generate:disabled,
+    .btn-add-note:disabled,
+    .btn-schedule:disabled,
+    .btn-start-small:disabled {
         opacity: 0.5;
         cursor: not-allowed;
     }
@@ -635,71 +639,70 @@
 
     .invite-link-input {
         flex: 1;
-        padding: 10px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
-        border-radius: 6px;
+        padding: 8px 12px;
+        background: white;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 8px;
         font-size: 12px;
-        font-family: monospace;
+        font-family: ui-monospace, monospace;
     }
 
-    .btn-copy {
-        padding: 10px 16px;
-        background: rgba(43, 70, 52, 0.1);
-        border: none;
-        border-radius: 6px;
-        font-weight: 600;
+    .btn-copy,
+    .btn-close {
+        padding: 8px 16px;
+        background: #FDFBF7;
+        color: #25231F;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
         cursor: pointer;
-    }
-
-    .btn-copy:hover {
-        background: rgba(43, 70, 52, 0.2);
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-close {
         width: 100%;
-        padding: 10px;
-        background: rgba(43, 70, 52, 0.1);
-        border: none;
-        border-radius: 6px;
-        font-weight: 600;
-        cursor: pointer;
     }
 
+    .btn-copy:hover,
     .btn-close:hover {
-        background: rgba(43, 70, 52, 0.2);
+        background: #EFE9DF;
     }
 
     .tabs {
         display: flex;
-        gap: 8px;
-        border-bottom: 2px solid rgba(43, 70, 52, 0.1);
+        gap: 4px;
+        border-bottom: 1px solid rgba(37, 35, 31, 0.08);
         margin-bottom: 40px;
     }
 
     .tab-button {
-        padding: 12px 20px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
         background: none;
         border: none;
-        font-size: 16px;
-        font-weight: 600;
-        color: rgba(43, 70, 52, 0.5);
+        font-size: 15px;
+        font-weight: 500;
+        color: #7B7266;
         cursor: pointer;
-        transition: all 0.2s;
-        border-bottom: 3px solid transparent;
-        margin-bottom: -2px;
+        transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
     }
 
     .tab-button:hover {
-        color: #2b4634;
+        color: #25231F;
     }
 
     .tab-button.active {
-        color: #2b4634;
-        border-bottom-color: #d97706;
+        color: #25231F;
+        border-bottom-color: #C98042;
     }
 
     .tab-content {
-        animation: fadeIn 0.2s ease;
+        animation: fadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @keyframes fadeIn {
@@ -713,83 +716,62 @@
 
     .section-title {
         font-size: 20px;
-        font-weight: 700;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin-bottom: 24px;
     }
 
-    .add-note-form {
-        background: rgba(43, 70, 52, 0.03);
+    .add-note-form,
+    .member-legend,
+    .schedule-form {
+        background: #FDFBF7;
         padding: 20px;
-        border-radius: 12px;
-        border: 1px solid rgba(43, 70, 52, 0.1);
-        margin-bottom: 32px;
+        border-radius: 16px;
+        border: 1px solid rgba(37, 35, 31, 0.08);
         display: flex;
         flex-direction: column;
         gap: 12px;
     }
 
-    .note-input {
-        padding: 10px 14px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
-        border-radius: 6px;
-        font-size: 16px;
-        font-weight: 600;
+    .add-note-form,
+    .member-legend {
+        margin-bottom: 32px;
     }
 
-    .note-input:focus {
-        outline: none;
-        border-color: #2b4634;
-        box-shadow: 0 0 0 3px rgba(43, 70, 52, 0.1);
+    .note-input,
+    .note-textarea,
+    .note-color-select,
+    .form-input {
+        padding: 8px 12px;
+        background: white;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: inherit;
+        color: #25231F;
+    }
+
+    .note-input {
+        font-size: 16px;
+        font-weight: 500;
     }
 
     .note-textarea {
-        padding: 10px 14px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
-        border-radius: 6px;
-        font-size: 14px;
-        font-family: inherit;
         resize: none;
     }
 
-    .note-textarea:focus {
+    .note-input:focus,
+    .note-textarea:focus,
+    .form-input:focus {
         outline: none;
-        border-color: #2b4634;
-        box-shadow: 0 0 0 3px rgba(43, 70, 52, 0.1);
+        border-color: rgba(201, 128, 66, 0.4);
+        box-shadow: 0 0 0 3px rgba(201, 128, 66, 0.15);
     }
 
     .note-form-footer {
         display: flex;
         gap: 12px;
         align-items: center;
-    }
-
-    .note-color-select {
-        padding: 8px 12px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
-        border-radius: 6px;
-        font-size: 14px;
-    }
-
-    .btn-add-note {
-        padding: 10px 20px;
-        background: #2b4634;
-        color: white;
-        border: none;
-        border-radius: 6px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-
-    .btn-add-note:hover:not(:disabled) {
-        background: #1f3226;
-        transform: translateY(-2px);
-    }
-
-    .btn-add-note:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
     }
 
     .notes-grid {
@@ -799,46 +781,43 @@
     }
 
     .note-card {
-        padding: 20px;
+        position: relative;
+        padding: 20px 20px 20px 24px;
         border-radius: 12px;
-        border: 2px solid transparent;
-        background: white;
-        transition: all 0.2s;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        background: #FDFBF7;
         display: flex;
         flex-direction: column;
         gap: 12px;
+        overflow: hidden;
     }
 
-    .note-amber {
-        border-color: #f59e0b;
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.05), white);
+    /* Note color: a thin edge in the palette, not a tinted card */
+    .note-card::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: #817568;
     }
 
-    .note-green {
-        border-color: #10b981;
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), white);
-    }
-
-    .note-blue {
-        border-color: #3b82f6;
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.05), white);
-    }
-
-    .note-purple {
-        border-color: #8b5cf6;
-        background: linear-gradient(135deg, rgba(139, 92, 246, 0.05), white);
-    }
+    .note-amber::before { background: #C98042; }
+    .note-green::before { background: #365744; }
+    .note-blue::before { background: #817568; }
+    .note-purple::before { background: #9A5F2B; }
 
     .note-title {
         font-size: 16px;
-        font-weight: 700;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin: 0;
     }
 
     .note-content {
         font-size: 14px;
-        color: rgba(43, 70, 52, 0.8);
+        color: #5E554A;
         margin: 0;
         line-height: 1.5;
         flex: 1;
@@ -848,30 +827,22 @@
         display: flex;
         justify-content: space-between;
         font-size: 12px;
-        color: rgba(43, 70, 52, 0.5);
+        color: #7B7266;
         padding-top: 8px;
-        border-top: 1px solid rgba(43, 70, 52, 0.1);
-    }
-
-    .member-legend {
-        background: rgba(43, 70, 52, 0.03);
-        padding: 20px;
-        border-radius: 12px;
-        border: 1px solid rgba(43, 70, 52, 0.1);
-        margin-bottom: 32px;
+        border-top: 1px solid rgba(37, 35, 31, 0.08);
+        font-variant-numeric: tabular-nums;
     }
 
     .legend-label {
         font-size: 14px;
-        font-weight: 600;
-        color: #2b4634;
-        margin: 0 0 12px 0;
-        text-transform: uppercase;
+        font-weight: 500;
+        color: #25231F;
+        margin: 0;
     }
 
     .legend-items {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
         gap: 12px;
     }
 
@@ -880,12 +851,12 @@
         align-items: center;
         gap: 8px;
         font-size: 14px;
-        color: #2b4634;
+        color: #5E554A;
     }
 
     .legend-dot {
-        width: 12px;
-        height: 12px;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         flex-shrink: 0;
     }
@@ -893,20 +864,20 @@
     .trees-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 24px;
+        gap: 16px;
     }
 
     .member-section {
-        background: white;
-        border: 1px solid rgba(43, 70, 52, 0.12);
-        border-radius: 12px;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
         padding: 20px;
     }
 
     .member-name {
         font-size: 16px;
-        font-weight: 600;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin: 0 0 16px 0;
     }
 
@@ -917,10 +888,10 @@
     }
 
     .session-count {
-        border: 3px solid transparent;
+        border: 2px solid transparent;
         border-radius: 8px;
         padding: 12px;
-        background: rgba(43, 70, 52, 0.02);
+        background: #EFE9DF;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -929,10 +900,13 @@
 
     .session-count strong {
         font-size: 24px;
+        font-weight: 500;
+        color: #25231F;
+        font-variant-numeric: tabular-nums;
     }
 
     .session-count span {
-        color: rgba(43, 70, 52, 0.7);
+        color: #5E554A;
         font-size: 13px;
     }
 
@@ -940,7 +914,7 @@
         grid-column: 1 / -1;
         text-align: center;
         padding: 20px;
-        color: rgba(43, 70, 52, 0.5);
+        color: #7B7266;
         font-size: 14px;
     }
 
@@ -954,24 +928,27 @@
     .start-now-panel {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
     }
 
     .btn-start-now {
         padding: 16px;
-        background: linear-gradient(135deg, #d97706, #f59e0b);
+        background: #365744;
         color: white;
         border: none;
-        border-radius: 8px;
+        border-radius: 10px;
         font-size: 16px;
-        font-weight: 700;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-start-now:hover:not(:disabled) {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(217, 119, 6, 0.3);
+        background: #25231F;
+    }
+
+    .btn-start-now:active:not(:disabled) {
+        transform: scale(0.98);
     }
 
     .btn-start-now:disabled {
@@ -981,91 +958,36 @@
 
     .btn-start-small {
         align-self: flex-start;
-        padding: 10px 14px;
-        background: #2b4634;
-        color: white;
-        border: none;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-    }
-
-    .btn-start-small:disabled {
-        cursor: not-allowed;
-        opacity: 0.7;
     }
 
     .focus-start-error {
         margin: 0;
-        color: #b45309;
+        color: #B4473C;
         font-size: 13px;
         line-height: 1.4;
     }
 
     .session-warning {
-        margin: 0;
-        color: rgba(43, 70, 52, 0.72);
+        margin: 0 0 12px 0;
+        color: #5E554A;
         font-size: 13px;
         line-height: 1.4;
     }
 
     .badge-waiting {
-        background: #fef3c7;
-        color: #92400e;
-        padding: 4px 8px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 800;
-    }
-
-    .schedule-form {
-        background: rgba(43, 70, 52, 0.03);
-        padding: 20px;
-        border-radius: 12px;
-        border: 1px solid rgba(43, 70, 52, 0.1);
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
+        background: rgba(201, 128, 66, 0.12);
+        color: #9A5F2B;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
     }
 
     .schedule-form h3 {
-        margin: 0 0 12px 0;
+        margin: 0;
         font-size: 16px;
-        color: #2b4634;
-    }
-
-    .form-input {
-        padding: 10px 14px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
-        border-radius: 6px;
-        font-size: 14px;
-        font-family: inherit;
-    }
-
-    .form-input:focus {
-        outline: none;
-        border-color: #2b4634;
-        box-shadow: 0 0 0 3px rgba(43, 70, 52, 0.1);
-    }
-
-    .btn-schedule {
-        padding: 10px;
-        background: #2b4634;
-        color: white;
-        border: none;
-        border-radius: 6px;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    .btn-schedule:hover:not(:disabled) {
-        background: #1f3226;
-    }
-
-    .btn-schedule:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
+        font-weight: 500;
+        color: #25231F;
     }
 
     .sessions-list {
@@ -1073,80 +995,83 @@
     }
 
     .sessions-heading {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         font-size: 16px;
-        font-weight: 600;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin: 0 0 16px 0;
+    }
+
+    .sessions-heading :global(svg) {
+        color: #7B7266;
     }
 
     .session-card {
         padding: 20px;
         border-radius: 12px;
-        border-left: 4px solid;
-        background: white;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        background: #FDFBF7;
         margin-bottom: 12px;
-        transition: all 0.2s;
     }
 
     .session-card.active {
-        border-left-color: #ef4444;
-        background: linear-gradient(135deg, rgba(239, 68, 68, 0.05), white);
-    }
-
-    .session-card.scheduled {
-        border-left-color: #3b82f6;
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.05), white);
+        border-color: rgba(201, 128, 66, 0.3);
     }
 
     .session-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 12px;
         margin-bottom: 12px;
     }
 
     .session-header h4 {
         margin: 0;
         font-size: 16px;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
+    }
+
+    /* Signature: a small solid amber drop marks an active session. No glow. */
+    .amber-drop {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        flex-shrink: 0;
+        background: #C98042;
+        border-radius: 50% 0 50% 50%;
+        transform: rotate(-45deg);
     }
 
     .badge-live {
-        padding: 4px 10px;
-        background: #ef4444;
-        color: white;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
-        animation: pulse 2s infinite;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #5E554A;
     }
 
-    @keyframes pulse {
-        0%, 100% {
-            opacity: 1;
-        }
-        50% {
-            opacity: 0.7;
-        }
-    }
-
-    .session-time {
+    .session-time,
+    .session-duration {
         font-size: 14px;
-        color: rgba(43, 70, 52, 0.7);
+        color: #5E554A;
         margin: 0 0 4px 0;
+        font-variant-numeric: tabular-nums;
     }
 
     .session-duration {
-        font-size: 14px;
-        color: rgba(43, 70, 52, 0.7);
-        margin: 0 0 8px 0;
+        margin-bottom: 8px;
     }
 
     .session-participants {
         font-size: 12px;
-        color: rgba(43, 70, 52, 0.5);
+        color: #7B7266;
         margin-bottom: 12px;
+        font-variant-numeric: tabular-nums;
     }
 
     .session-action {
@@ -1157,38 +1082,42 @@
     .btn-join,
     .btn-prejoin {
         flex: 1;
-        padding: 10px;
-        border: none;
-        border-radius: 6px;
-        font-weight: 600;
+        padding: 8px;
+        border-radius: 8px;
+        font-weight: 500;
         font-size: 14px;
         cursor: pointer;
-        transition: all 0.2s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-join {
-        background: #ef4444;
+        background: #25231F;
+        border: 1px solid transparent;
         color: white;
     }
 
     .btn-join:hover {
-        background: #dc2626;
+        background: #365744;
     }
 
     .btn-prejoin {
-        background: rgba(59, 130, 246, 0.2);
-        color: #3b82f6;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        color: #25231F;
     }
 
     .btn-prejoin:hover {
-        background: rgba(59, 130, 246, 0.3);
+        background: #EFE9DF;
     }
 
     .empty-state {
         text-align: center;
         padding: 40px;
-        color: rgba(43, 70, 52, 0.5);
-        font-size: 16px;
+        color: #7B7266;
+        font-size: 15px;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
     }
 
     @media (max-width: 768px) {
@@ -1196,18 +1125,9 @@
             overflow-x: auto;
         }
 
-        .focus-admin-panel {
-            grid-template-columns: 1fr;
-        }
-
-        .notes-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .trees-grid {
-            grid-template-columns: 1fr;
-        }
-
+        .focus-admin-panel,
+        .notes-grid,
+        .trees-grid,
         .legend-items {
             grid-template-columns: 1fr;
         }

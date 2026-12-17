@@ -5,54 +5,49 @@
         Check,
         ChevronDown,
         Chrome,
-        Clock3,
-        LockKeyhole,
+        CalendarDays,
+        MonitorSmartphone,
         ShieldCheck,
-        Sparkles,
-        CalendarDays
+        Gem
     } from 'lucide-svelte';
-    import { fly, fade } from 'svelte/transition';
-    import { cubicOut } from 'svelte/easing';
+    import SessionPreview from './SessionPreview.svelte';
 
     let openFaq = $state<number | null>(0);
 
-    // The three-card core loop (rendered as big colored capability panels).
+    // The three-step core loop.
     const capabilities = [
         {
             key: 'capture',
-            tone: 'forest',
-            title: 'Write it down fast.',
-            copy: 'No folders. No setup. Just type what is on your mind — from your phone, the web, or Chrome. Resin keeps it safe until you are ready.',
+            title: 'Write it down fast',
+            copy: 'No folders and no setup. Type what is on your mind from your phone, the web or Chrome, and Resin keeps it until you are ready.',
             img: '/img/landing/capture.jpg',
             alt: 'A stream running through a mountain forest',
             chips: ['A project I keep avoiding', 'Text Maya back', 'Finally start the essay']
         },
         {
             key: 'plan',
-            tone: 'clay',
-            title: 'Break it into small steps.',
-            copy: 'Resin turns your note into a few easy steps, guesses how long each one takes, and fits them around the stuff already on your calendar.',
+            title: 'Break it into small steps',
+            copy: 'Resin turns your note into a few easy steps, guesses how long each one takes, and fits them around what is already on your calendar.',
             img: '/img/landing/plan.jpg',
             alt: 'A mountain stream over rocks',
-            chips: ['Read the notes · 12m', 'Write the intro · 25m', 'Check it over · 15m']
+            chips: ['Read the notes · 12 min', 'Write the intro · 25 min', 'Check it over · 15 min']
         },
         {
             key: 'focus',
-            tone: 'deep',
-            title: 'Block distractions and start.',
-            copy: 'Start in one tap. The step you are on stays on screen while the apps and sites that pull you away get blocked — on your phone and in your browser. When you are done, they come back.',
+            title: 'Block distractions and start',
+            copy: 'Start in one tap. The step you are on stays on screen while the apps and sites that pull you away are blocked on your phone and in your browser. When you are done, they come back.',
             img: '/img/landing/focus.jpg',
             alt: 'Pine trees with a mountain peak behind them',
             chips: ['Instagram · blocked', 'Reddit · blocked', 'YouTube · blocked']
         }
     ];
 
-    // Secondary "do more" feature cards with imagery.
+    // Secondary features: compact, no photos.
     const showcase = [
-        { img: '/img/landing/misty.jpg', alt: 'A misty mountain valley', title: 'Works on all your devices.', copy: 'Your notes, plans, and focus stay the same on your phone, the web, and Chrome.' },
-        { img: '/img/landing/canopy.jpg', alt: 'A mountain lake at sunrise', title: 'Plans that fit your day.', copy: 'Resin adds your steps around the meetings you already have.' },
-        { img: '/img/landing/follow.jpg', alt: 'A stream in a green mountain valley', title: 'Real focus, not willpower.', copy: 'Resin blocks distracting apps and sites while you work, using Apple Screen Time.' },
-        { img: '/img/landing/hero-alt.jpg', alt: 'A calm mountain river', title: 'See what you got done.', copy: 'Small starts add up. Resin keeps track of the work you finished.' }
+        { icon: MonitorSmartphone, title: 'The same on every device', copy: 'Notes, plans and focus sessions match on your iPhone, the web and Chrome.' },
+        { icon: CalendarDays, title: 'Plans that fit your day', copy: 'Steps go into the gaps between the meetings already on your calendar.' },
+        { icon: ShieldCheck, title: 'Blocking, not willpower', copy: 'Distracting apps are blocked with Apple Screen Time, and sites with the Chrome add-on.' },
+        { icon: Gem, title: 'See what you got done', copy: 'Each finished session becomes a stone or a fossil, so the work you did stays in view.' }
     ];
 
     const faqs = [
@@ -74,31 +69,37 @@
 </svelte:head>
 
 <main class="landing-shell">
-    <!-- HERO: full-bleed image, headline overlaid bottom-left -->
+    <!-- HERO: full-bleed scene, headline on the darkened left, live session rising from the bottom edge -->
     <section class="hero">
-        <img class="hero-bg" src="/img/landing/hero.jpg" alt="" aria-hidden="true" />
-        <div class="hero-scrim"></div>
-        <div class="hero-inner" in:fly={{ y: 26, duration: 600, easing: cubicOut }}>
-            <h1>You know what matters.<br /><span>Now start it.</span></h1>
+        <div class="hero-media" aria-hidden="true">
+            <img class="hero-bg" src="/img/landing/hero.jpg" alt="" aria-hidden="true" fetchpriority="high" />
+            <div class="hero-scrim"></div>
+        </div>
+        <div class="hero-inner animate-fade-in">
+            <h1>You know what matters<br /><span>Now start it</span></h1>
             <p class="hero-lede">Got something you keep meaning to do? Resin turns it into small steps, finds time for it in your day, and blocks distractions so you can start.</p>
             <div class="hero-actions">
-                <a class="btn btn-primary" href="/login?mode=start&next=/">Make my first plan <ArrowRight size={18} /></a>
-                <a class="btn btn-ghost" href="https://testflight.apple.com/join/yV53qa1z" target="_blank" rel="noopener noreferrer"><Apple size={18} /> Join the iPhone beta</a>
+                <a class="btn btn-primary" href="/login?mode=start&next=/">Make my first plan <ArrowRight size={18} strokeWidth={1.75} /></a>
+                <a class="btn btn-ghost" href="https://testflight.apple.com/join/yV53qa1z" target="_blank" rel="noopener noreferrer"><Apple size={18} strokeWidth={1.75} /> Join the iPhone beta</a>
             </div>
-            <p class="hero-note"><Check size={14} /> Unlimited local planning on iPhone <span></span> No card required</p>
+            <p class="hero-note"><Check size={14} strokeWidth={2} /> Unlimited local planning on iPhone <span></span> No card required</p>
+        </div>
+        <div class="hero-preview animate-fade-in">
+            <SessionPreview />
         </div>
     </section>
 
-    <!-- CAPABILITIES: three big colored core-loop cards -->
+    <!-- CAPABILITIES: the three-step core loop -->
     <section class="cap-section">
         <div class="cap-head">
-            <h2>Stop putting it off. Start it.</h2>
-            <p class="cap-sub">Three easy steps for busy, messy days: write it down, break it into steps, and block distractions so you can begin.</p>
+            <h2>Stop putting it off and start it</h2>
+            <p class="cap-sub">Three steps for busy, messy days: write it down, break it into steps, and block distractions so you can begin.</p>
         </div>
         <div class="cap-stack">
             {#each capabilities as cap, i}
-                <article class="cap-card {cap.tone}" in:fly={{ y: 28, duration: 500, delay: i * 90, easing: cubicOut }}>
+                <article class="cap-card">
                     <div class="cap-copy">
+                        <span class="cap-num">{i + 1}</span>
                         <h3>{cap.title}</h3>
                         <p>{cap.copy}</p>
                         <div class="cap-chips">{#each cap.chips as chip}<span>{chip}</span>{/each}</div>
@@ -109,38 +110,40 @@
         </div>
     </section>
 
-    <!-- SHOWCASE: four "do more" image cards -->
+    <!-- SHOWCASE: compact list of what else Resin does -->
     <section class="showcase-section">
         <div class="showcase-head">
-            <h2>A few more things Resin does.</h2>
-            <p>Simple help to make it easier to start and finish what matters.</p>
+            <h2>A few more things Resin does</h2>
+            <p>Small pieces that make it easier to start and to finish.</p>
         </div>
         <div class="showcase-grid">
-            {#each showcase as card, i}
-                <article class="showcase-card" in:fly={{ y: 22, duration: 450, delay: i * 80, easing: cubicOut }}>
-                    <div class="showcase-media"><img src={card.img} alt={card.alt} loading="lazy" width="1100" height="820" /></div>
-                    <div class="showcase-body"><h3>{card.title}</h3><p>{card.copy}</p></div>
+            {#each showcase as card}
+                {@const Icon = card.icon}
+                <article class="showcase-item">
+                    <Icon size={18} strokeWidth={1.5} />
+                    <h3>{card.title}</h3>
+                    <p>{card.copy}</p>
                 </article>
             {/each}
         </div>
         <div class="platform-strip">
-            <span><Apple size={16} /> iPhone</span>
-            <span><Chrome size={16} /> Chrome</span>
-            <span><CalendarDays size={16} /> Calendar</span>
-            <span><ShieldCheck size={16} /> Screen Time</span>
+            <span><Apple size={16} strokeWidth={1.5} /> iPhone</span>
+            <span><Chrome size={16} strokeWidth={1.5} /> Chrome</span>
+            <span><CalendarDays size={16} strokeWidth={1.5} /> Calendar</span>
+            <span><ShieldCheck size={16} strokeWidth={1.5} /> Screen Time</span>
         </div>
     </section>
 
     <!-- FAQ -->
     <section class="faq-section">
         <div class="faq-head">
-            <h2>Before you begin.</h2>
+            <h2>Before you begin</h2>
         </div>
         <div class="faq-list">
             {#each faqs as faq, index}
                 <div class="faq-item">
                     <button onclick={() => openFaq = openFaq === index ? null : index} aria-expanded={openFaq === index} aria-controls={`faq-answer-${index}`}>
-                        <span>{faq[0]}</span><ChevronDown size={18} class={openFaq === index ? 'faq-icon open' : 'faq-icon'} />
+                        <span>{faq[0]}</span><ChevronDown size={18} strokeWidth={1.5} class={openFaq === index ? 'faq-icon open' : 'faq-icon'} />
                     </button>
                     {#if openFaq === index}<p id={`faq-answer-${index}`}>{faq[1]}</p>{/if}
                 </div>
@@ -148,15 +151,13 @@
         </div>
     </section>
 
-    <!-- FINAL CTA: dark full-bleed -->
+    <!-- FINAL CTA -->
     <section class="final-cta">
-        <img class="final-bg" src="/img/landing/misty.jpg" alt="" aria-hidden="true" />
-        <div class="final-scrim"></div>
         <div class="final-inner">
-            <h2>Carry less.<br /><span>Start one thing.</span></h2>
+            <h2>Carry less and start one thing</h2>
             <div class="hero-actions">
-                <a class="btn btn-primary" href="/login?mode=start&next=/">Make my first plan <ArrowRight size={18} /></a>
-                <a class="btn btn-ghost light" href="https://testflight.apple.com/join/yV53qa1z" target="_blank" rel="noopener noreferrer"><Apple size={18} /> Join the iPhone beta</a>
+                <a class="btn btn-primary" href="/login?mode=start&next=/">Make my first plan <ArrowRight size={18} strokeWidth={1.75} /></a>
+                <a class="btn btn-secondary" href="https://testflight.apple.com/join/yV53qa1z" target="_blank" rel="noopener noreferrer"><Apple size={18} strokeWidth={1.75} /> Join the iPhone beta</a>
             </div>
             <p class="final-note">Unlimited local planning on iPhone · No card required · AI optional</p>
         </div>
@@ -164,73 +165,82 @@
 </main>
 
 <style>
-    .landing-shell { --ink:#25231f; --muted:#6f665c; --amber:#c07a3c; --forest:#365744; --paper:#f3eee6; color:var(--ink); background:var(--paper); overflow-x:clip; font-family:'Inter','DM Sans',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+    .landing-shell { --ink:#25231f; --secondary:#5e554a; --muted:#7b7266; --line:rgba(37,35,31,.08); --amber:#c98042; --forest:#365744; --bg:#f5f0e8; --paper:#fdfbf7; --raised:#efe9df; --ease:cubic-bezier(0.22,1,0.36,1); --gutter:max(24px,calc((100vw - 1180px)/2)); color:var(--ink); background:var(--bg); overflow-x:clip; font-family:'DM Sans',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
     .landing-shell :global(*) { box-sizing:border-box; }
-    h1,h2,h3,p { margin:0; } h1,h2,h3 { font-family:'Manrope','Inter',system-ui,sans-serif; font-weight:800; letter-spacing:-.035em; line-height:.98; }
-    .btn { min-height:54px; padding:0 26px; border-radius:14px; display:inline-flex; align-items:center; justify-content:center; gap:9px; text-decoration:none; font-size:15px; font-weight:700; transition:transform .2s cubic-bezier(.4,0,.2,1), background .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
-    .btn:hover { transform:translateY(-2px); }
-    .btn-primary { color:#fff; background:var(--ink); box-shadow:0 14px 30px rgba(37,35,31,.22); }.btn-primary:hover { background:var(--forest); }
-    .btn-ghost { color:#fff; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.4); backdrop-filter:blur(6px); }.btn-ghost:hover { background:rgba(255,255,255,.24); }
+    h1,h2,h3,p { margin:0; }
+    h1,h2 { font-family:'DM Serif Display',ui-serif,serif; font-weight:400; letter-spacing:-.02em; line-height:1.04; }
+    h3 { font-weight:500; letter-spacing:0; }
+    .btn { min-height:48px; padding:0 20px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; font-size:15px; font-weight:500; transition:background-color .15s var(--ease), border-color .15s var(--ease), transform .15s var(--ease); }
+    .btn:active { transform:scale(.98); }
+    .btn-primary { color:#fff; background:var(--ink); }.btn-primary:hover { background:var(--forest); }
+    .btn-ghost { color:#fff; background:rgba(20,18,14,.28); border:1px solid rgba(255,255,255,.4); }.btn-ghost:hover { background:rgba(20,18,14,.44); }
+    .btn-secondary { color:var(--ink); background:var(--paper); border:1px solid rgba(37,35,31,.14); }.btn-secondary:hover { background:var(--raised); }
 
     /* HERO */
-    .hero { position:relative; min-height:92vh; display:flex; align-items:flex-end; padding:0; overflow:hidden; }
+    .hero { position:relative; padding:160px var(--gutter) 0; }
+    .hero-media { position:absolute; inset:0 0 200px 0; overflow:hidden; background:#2a2c24; }
     .hero-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-    .hero-scrim { position:absolute; inset:0; background:linear-gradient(180deg, rgba(20,26,20,.34) 0%, rgba(20,26,20,.06) 34%, rgba(20,26,20,.5) 78%, rgba(15,20,15,.82) 100%); }
-    .hero-inner { position:relative; width:100%; max-width:1180px; margin:0 auto; padding:0 max(24px,calc((100vw - 1180px)/2)) clamp(56px,8vh,104px); }
-    .hero h1 { color:#fff; font-size:clamp(52px,8.4vw,124px); text-shadow:0 2px 30px rgba(0,0,0,.28); }.hero h1 span { color:#f0c79a; }
-    .hero-lede { max-width:600px; margin-top:24px; color:rgba(255,255,255,.9); font-size:clamp(16px,1.5vw,20px); line-height:1.6; text-shadow:0 1px 16px rgba(0,0,0,.3); }
+    /* Neutral scrim: darkens the left third and the top so the copy reads without text shadows. */
+    .hero-scrim { position:absolute; inset:0; background:linear-gradient(90deg, rgba(18,18,14,.72) 0%, rgba(18,18,14,.52) 38%, rgba(18,18,14,.12) 70%, rgba(18,18,14,0) 100%), linear-gradient(180deg, rgba(18,18,14,.24) 0%, rgba(18,18,14,0) 28%); }
+    .hero-inner { position:relative; max-width:880px; }
+    .hero h1 { color:#fff; font-size:clamp(44px,6vw,80px); }.hero h1 span { color:#f0c79a; }
+    .hero-lede { max-width:34rem; margin-top:24px; color:rgba(255,255,255,.88); font-size:clamp(16px,1.4vw,19px); line-height:1.55; }
     .hero-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:32px; }
-    .hero-note { margin-top:20px; display:flex; align-items:center; gap:9px; color:rgba(255,255,255,.7); font-size:12px; }.hero-note span { width:3px; height:3px; border-radius:50%; background:rgba(255,255,255,.5); }
+    .hero-note { margin-top:20px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; color:rgba(255,255,255,.76); font-size:13px; }.hero-note span { width:4px; height:4px; border-radius:50%; background:rgba(255,255,255,.5); }
+    .hero-preview { position:relative; max-width:1180px; margin:80px auto 0; animation-delay:.08s; }
 
     /* CAPABILITIES */
-    .cap-section { padding:clamp(80px,10vh,140px) max(24px,calc((100vw - 1180px)/2)); }
-    .cap-head { max-width:640px; }.cap-head h2 { margin-top:16px; font-size:clamp(40px,5vw,72px); }.cap-sub { margin-top:20px; color:var(--muted); font-size:16px; line-height:1.7; }
-    .cap-stack { margin-top:54px; display:grid; gap:22px; }
-    .cap-card { border-radius:30px; overflow:hidden; display:grid; grid-template-columns:1.05fr .95fr; min-height:400px; color:#fff; }
-    .cap-card.forest { background:#2f5040; }.cap-card.clay { background:#a95f34; }.cap-card.deep { background:#20342a; }
-    .cap-copy { padding:clamp(44px,4.8vw,80px); display:flex; flex-direction:column; justify-content:center; }
-    .cap-card h3 { font-size:clamp(30px,3.4vw,46px); line-height:1.02; max-width:15ch; }
-    .cap-card .cap-copy p { margin-top:22px; max-width:46ch; color:rgba(255,255,255,.82); font-size:15px; line-height:1.75; }
-    .cap-chips { margin-top:30px; display:flex; flex-wrap:wrap; gap:10px; }.cap-chips span { padding:9px 15px; border-radius:999px; background:rgba(255,255,255,.13); border:1px solid rgba(255,255,255,.2); font-size:12px; font-weight:600; }
+    .cap-section { padding:128px var(--gutter) 96px; }
+    .cap-head { max-width:640px; }.cap-head h2 { font-size:clamp(36px,4.4vw,56px); }.cap-sub { margin-top:20px; color:var(--secondary); font-size:17px; line-height:1.6; }
+    .cap-stack { margin-top:48px; display:grid; gap:16px; }
+    .cap-card { border:1px solid var(--line); border-radius:16px; overflow:hidden; display:grid; grid-template-columns:1.2fr .8fr; min-height:320px; background:var(--paper); }
+    .cap-copy { padding:clamp(32px,4vw,56px); display:flex; flex-direction:column; justify-content:center; }
+    .cap-num { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+    .cap-card h3 { margin-top:12px; font-family:'DM Serif Display',ui-serif,serif; font-weight:400; font-size:clamp(28px,2.8vw,36px); line-height:1.1; letter-spacing:-.01em; }
+    .cap-card .cap-copy p { margin-top:16px; max-width:48ch; color:var(--secondary); font-size:15px; line-height:1.65; }
+    .cap-chips { margin-top:24px; display:flex; flex-wrap:wrap; gap:8px; }.cap-chips span { padding:4px 8px; border-radius:6px; color:var(--secondary); background:var(--raised); font-size:13px; }
     .cap-media { position:relative; overflow:hidden; }.cap-media img { width:100%; height:100%; object-fit:cover; display:block; }
 
     /* SHOWCASE */
-    .showcase-section { padding:clamp(70px,8vh,120px) max(24px,calc((100vw - 1180px)/2)); border-top:1px solid rgba(37,35,31,.09); }
-    .showcase-head { max-width:640px; }.showcase-head h2 { font-size:clamp(40px,5vw,68px); }.showcase-head p { margin-top:18px; color:var(--muted); font-size:16px; line-height:1.7; }
-    .showcase-grid { margin-top:52px; display:grid; grid-template-columns:repeat(4,1fr); gap:22px; }
-    .showcase-card { border:1px solid rgba(37,35,31,.1); border-radius:22px; overflow:hidden; background:#fffdf9; box-shadow:0 16px 38px rgba(61,46,31,.08); transition:transform .25s cubic-bezier(.4,0,.2,1), box-shadow .25s cubic-bezier(.4,0,.2,1); }
-    .showcase-card:hover { transform:translateY(-3px); box-shadow:0 26px 54px rgba(61,46,31,.14); }
-    .showcase-media { aspect-ratio:11/8; overflow:hidden; background:#eee7dd; }.showcase-media img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .5s cubic-bezier(.4,0,.2,1); }.showcase-card:hover .showcase-media img { transform:scale(1.05); }
-    .showcase-body { padding:30px 28px 34px; }.showcase-body h3 { font-size:20px; }.showcase-body p { margin-top:13px; color:var(--muted); font-size:13px; line-height:1.65; }
-    .platform-strip { margin-top:44px; padding-top:26px; border-top:1px solid rgba(37,35,31,.1); display:flex; flex-wrap:wrap; gap:28px; color:var(--muted); }.platform-strip span { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--ink); }
+    .showcase-section { padding:96px var(--gutter); border-top:1px solid var(--line); }
+    .showcase-head { max-width:760px; }.showcase-head h2 { font-size:clamp(36px,4.4vw,56px); }.showcase-head p { margin-top:16px; color:var(--secondary); font-size:17px; line-height:1.6; }
+    .showcase-grid { margin-top:48px; display:grid; grid-template-columns:repeat(4,1fr); gap:32px; }
+    .showcase-item { padding-top:20px; border-top:1px solid rgba(37,35,31,.14); }
+    .showcase-item :global(svg) { color:var(--secondary); }
+    .showcase-item h3 { margin-top:16px; font-size:17px; }
+    .showcase-item p { margin-top:8px; color:var(--secondary); font-size:14px; line-height:1.6; }
+    .platform-strip { margin-top:48px; padding-top:24px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:32px; }.platform-strip span { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:500; color:var(--secondary); }
 
     /* FAQ */
-    .faq-section { padding:clamp(70px,8vh,120px) max(24px,calc((100vw - 1180px)/2)); border-top:1px solid rgba(37,35,31,.09); display:grid; grid-template-columns:.7fr 1.3fr; gap:64px; }
-    .faq-head h2 { margin-top:14px; font-size:clamp(36px,4vw,56px); }
+    .faq-section { padding:96px var(--gutter); border-top:1px solid var(--line); display:grid; grid-template-columns:.7fr 1.3fr; gap:64px; }
+    .faq-head h2 { font-size:clamp(36px,4vw,48px); }
     .faq-list { border-top:1px solid rgba(37,35,31,.14); }.faq-item { border-bottom:1px solid rgba(37,35,31,.14); }
-    .faq-item button { width:100%; min-height:84px; padding:24px 0; border:0; display:flex; align-items:center; justify-content:space-between; gap:20px; color:var(--ink); background:transparent; text-align:left; cursor:pointer; font-family:'Manrope',sans-serif; font-size:19px; font-weight:700; letter-spacing:-.02em; }
-    :global(.faq-icon) { color:#8f867c; transition:transform .2s ease; flex-shrink:0; }:global(.faq-icon.open) { transform:rotate(180deg); }
-    .faq-item > p { max-width:680px; padding:2px 40px 30px 0; color:var(--muted); font-size:14px; line-height:1.75; }
+    .faq-item button { width:100%; min-height:72px; padding:20px 0; border:0; display:flex; align-items:center; justify-content:space-between; gap:20px; color:var(--ink); background:transparent; text-align:left; cursor:pointer; font-size:17px; font-weight:500; }
+    :global(.faq-icon) { color:var(--muted); transition:transform .18s cubic-bezier(0.22,1,0.36,1); flex-shrink:0; }:global(.faq-icon.open) { transform:rotate(180deg); }
+    .faq-item > p { max-width:680px; padding:0 40px 24px 0; color:var(--secondary); font-size:15px; line-height:1.65; }
 
     /* FINAL CTA */
-    .final-cta { position:relative; margin:0; min-height:66vh; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
-    .final-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-    .final-scrim { position:absolute; inset:0; background:linear-gradient(180deg, rgba(15,20,15,.72), rgba(15,20,15,.86)); }
-    .final-inner { position:relative; padding:80px 24px; }
-    .final-cta h2 { margin-top:22px; color:#fff; font-size:clamp(48px,7vw,104px); }.final-cta h2 span { color:#f0c79a; }
+    .final-cta { padding:128px 24px; border-top:1px solid var(--line); background:var(--raised); text-align:center; }
+    .final-cta h2 { font-size:clamp(40px,5vw,64px); }
     .final-cta .hero-actions { justify-content:center; }
-    .final-note { margin-top:22px; color:rgba(255,255,255,.6); font-size:12px; }
+    .final-note { margin-top:20px; color:var(--muted); font-size:13px; }
 
     @media(max-width:900px) {
         .cap-card { grid-template-columns:1fr; min-height:0; }
-        .cap-media { min-height:240px; order:-1; }
-        .faq-section { grid-template-columns:1fr; gap:28px; }
+        .cap-media { height:200px; order:-1; }
+        .faq-section { grid-template-columns:1fr; gap:32px; }
         .showcase-grid { grid-template-columns:repeat(2,1fr); }
     }
     @media(max-width:560px) {
-        .hero { min-height:88vh; }
-        .showcase-grid { grid-template-columns:1fr; }
+        .hero { padding-top:112px; }
+        .hero-media { bottom:160px; }
+        .hero-scrim { background:linear-gradient(180deg, rgba(18,18,14,.5) 0%, rgba(18,18,14,.62) 60%, rgba(18,18,14,.4) 100%); }
+        .hero-note { font-size:12px; }
+        .hero-preview { margin-top:48px; }
+        .cap-section { padding:96px var(--gutter) 64px; }
+        .showcase-section,.faq-section { padding:64px var(--gutter); }
+        .final-cta { padding:80px 24px; }
+        .showcase-grid { grid-template-columns:1fr; gap:24px; }
         .hero-actions { flex-direction:column; }.btn { width:100%; }
     }
-    @media(prefers-reduced-motion:reduce) { .btn:hover,.showcase-card:hover { transform:none; } .showcase-card:hover .showcase-media img { transform:none; } }
 </style>

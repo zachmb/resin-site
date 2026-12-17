@@ -1,5 +1,6 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
+    import { FolderOpen, Plus, Trash2 } from 'lucide-svelte';
     import type { PageData, ActionData } from './$types';
 
     let { data }: { data: PageData } = $props();
@@ -18,9 +19,9 @@
     let error = $state('');
 
     const colors = [
-        { value: 'resin-forest', label: 'Forest', hex: '#2d7f54' },
-        { value: 'resin-amber', label: 'Amber', hex: '#d9a830' },
-        { value: 'resin-earth', label: 'Earth', hex: '#8a6f54' }
+        { value: 'resin-forest', label: 'Forest', hex: '#365744' },
+        { value: 'resin-amber', label: 'Amber', hex: '#C98042' },
+        { value: 'resin-earth', label: 'Earth', hex: '#817568' }
     ];
 
     function handleCreateResponse({ result }: any) {
@@ -31,7 +32,7 @@
             showCreateGroup = false;
             error = '';
         } else if (result.type === 'failure') {
-            error = (result.data as any)?.error || 'Failed to create group';
+            error = (result.data as any)?.error || 'Could not create the group';
         }
         isSubmitting = false;
     }
@@ -54,27 +55,22 @@
     <title>Note Groups | Resin</title>
 </svelte:head>
 
-<main class="flex-grow pt-32 pb-20 px-6 relative z-10 w-full overflow-hidden bg-resin-bg">
+<main class="flex-grow pt-28 pb-20 px-6 relative z-10 w-full overflow-hidden bg-resin-bg">
     <div class="max-w-4xl mx-auto">
         <!-- Header Section -->
-        <div class="mb-16 space-y-6">
+        <div class="mb-12">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-resin-forest/5 border border-resin-forest/10 text-resin-forest/60 text-[10px] font-bold uppercase tracking-[0.2em] mb-4">
-                        📁 Organization
-                    </div>
-                    <h1 class="text-5xl md:text-6xl font-bold text-resin-charcoal mb-2 font-serif">Note Groups</h1>
-                    <p class="text-resin-earth/70 max-w-2xl text-lg font-light">Organize your notes by topic or project</p>
+                    <h1 class="text-4xl font-serif font-normal text-resin-charcoal mb-2">Note groups</h1>
+                    <p class="text-resin-secondary max-w-2xl">Organize your notes by topic or project</p>
                 </div>
                 <button
                     class="create-btn"
                     onclick={() => (showCreateGroup = !showCreateGroup)}
                     title="Create a new group"
                 >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                    New Group
+                    <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                    New group
                 </button>
             </div>
         </div>
@@ -82,7 +78,7 @@
         {#if showCreateGroup}
             <div class="create-form-container">
                 <div class="create-form">
-                    <h2 class="text-2xl font-serif font-bold text-resin-charcoal mb-6">Create New Group</h2>
+                    <h2 class="text-2xl font-serif font-normal text-resin-charcoal mb-6">New group</h2>
 
                     <form
                         method="POST"
@@ -95,13 +91,13 @@
                         }}
                     >
                         <div class="form-group">
-                            <label for="groupName" class="form-label">Group Name *</label>
+                            <label for="groupName" class="form-label">Group name</label>
                             <input
                                 id="groupName"
                                 type="text"
                                 name="name"
                                 class="form-input"
-                                placeholder="e.g., Project Ideas, Learning"
+                                placeholder="Project ideas"
                                 bind:value={newGroupName}
                                 disabled={isSubmitting}
                             />
@@ -115,8 +111,10 @@
                                         type="button"
                                         onclick={() => selectedColor = color.value}
                                         class="color-button"
-                                        style="background-color: {color.hex}; border-color: {selectedColor === color.value ? '#000' : 'transparent'}"
+                                        style="background-color: {color.hex}; border-color: {selectedColor === color.value ? '#25231F' : 'transparent'}"
                                         title={color.label}
+                                        aria-label={color.label}
+                                        aria-pressed={selectedColor === color.value}
                                     ></button>
                                 {/each}
                             </div>
@@ -145,7 +143,7 @@
                                 class="btn-submit"
                                 disabled={isSubmitting || !newGroupName.trim()}
                             >
-                                {isSubmitting ? 'Creating...' : 'Create Group'}
+                                {isSubmitting ? 'Creating…' : 'Create group'}
                             </button>
                         </div>
                     </form>
@@ -156,12 +154,10 @@
         {#if groups.length === 0}
             <div class="empty-state">
                 <div class="text-center space-y-4">
-                    <svg class="w-16 h-16 mx-auto text-resin-earth/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7M3 7l9-4 9 4" />
-                    </svg>
+                    <FolderOpen size={18} strokeWidth={1.5} class="mx-auto text-resin-muted" />
                     <div>
-                        <p class="text-lg font-semibold text-resin-charcoal">No groups yet</p>
-                        <p class="text-sm text-resin-earth/60 mt-1">Create your first group to organize notes</p>
+                        <p class="font-medium text-resin-charcoal">No groups yet</p>
+                        <p class="text-sm text-resin-muted mt-1">Create your first group to organize notes</p>
                     </div>
                 </div>
             </div>
@@ -169,7 +165,7 @@
             <div class="groups-list">
                 {#each groups as group (group.id)}
                     <div class="group-item">
-                        <div class="group-indicator" style="background-color: {group.color === 'resin-forest' ? '#2d7f54' : group.color === 'resin-amber' ? '#d9a830' : '#8a6f54'}"></div>
+                        <div class="group-indicator" style="background-color: {group.color === 'resin-forest' ? '#365744' : group.color === 'resin-amber' ? '#C98042' : '#817568'}"></div>
                         <div class="group-info">
                             <p class="group-name">{group.name}</p>
                             {#if group.description}
@@ -196,10 +192,9 @@
                                     }
                                 }}
                                 title="Delete group"
+                                aria-label="Delete group"
                             >
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
+                                <Trash2 size={16} strokeWidth={1.5} />
                             </button>
                         </form>
                     </div>
@@ -214,23 +209,25 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 12px 20px;
-        background: #2b4634;
+        padding: 8px 16px;
+        background: #25231F;
         color: white;
         border: none;
-        border-radius: 12px;
+        border-radius: 8px;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
         white-space: nowrap;
         flex-shrink: 0;
     }
 
     .create-btn:hover:not(:disabled) {
-        background: #1f3226;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 16px rgba(43, 70, 52, 0.2);
+        background: #365744;
+    }
+
+    .create-btn:active:not(:disabled) {
+        transform: scale(0.98);
     }
 
     .create-btn:disabled {
@@ -240,32 +237,29 @@
 
     .create-form-container {
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.4);
+        inset: 0;
+        background: rgba(37, 35, 31, 0.4);
         display: flex;
         align-items: center;
         justify-content: center;
         z-index: 50;
-        backdrop-filter: blur(4px);
     }
 
     .create-form {
-        background: white;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
         border-radius: 16px;
-        padding: 32px;
-        max-width: 450px;
+        padding: 24px;
+        max-width: 448px;
         width: 90%;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-        animation: slideUp 0.3s ease;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        animation: slideUp 300ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @keyframes slideUp {
         from {
             opacity: 0;
-            transform: translateY(20px);
+            transform: translateY(8px);
         }
         to {
             opacity: 1;
@@ -280,30 +274,31 @@
     .form-label {
         display: block;
         font-size: 14px;
-        font-weight: 600;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin-bottom: 8px;
     }
 
     .form-input {
         width: 100%;
-        padding: 10px 12px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
+        padding: 8px 12px;
+        background: white;
+        border: 1px solid rgba(37, 35, 31, 0.08);
         border-radius: 8px;
         font-size: 14px;
         font-family: inherit;
-        transition: all 0.2s ease;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
         box-sizing: border-box;
     }
 
     .form-input:focus {
         outline: none;
-        border-color: #2b4634;
-        box-shadow: 0 0 0 3px rgba(43, 70, 52, 0.1);
+        border-color: rgba(201, 128, 66, 0.4);
+        box-shadow: 0 0 0 3px rgba(201, 128, 66, 0.15);
     }
 
     .form-input:disabled {
-        background: rgba(43, 70, 52, 0.05);
+        background: #EFE9DF;
         cursor: not-allowed;
     }
 
@@ -313,26 +308,23 @@
     }
 
     .color-button {
-        width: 40px;
-        height: 40px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
         border: 2px solid transparent;
+        box-shadow: inset 0 0 0 2px #FDFBF7;
         cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .color-button:hover {
-        transform: scale(1.1);
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .error-message {
         padding: 12px;
-        background: rgba(220, 53, 69, 0.1);
-        color: #dc3545;
-        border-radius: 6px;
-        font-size: 13px;
+        background: rgba(180, 71, 60, 0.08);
+        color: #B4473C;
+        border: 1px solid rgba(180, 71, 60, 0.2);
+        border-radius: 8px;
+        font-size: 14px;
         margin-bottom: 16px;
-        border-left: 3px solid #dc3545;
     }
 
     .form-actions {
@@ -344,31 +336,32 @@
     .btn-cancel,
     .btn-submit {
         flex: 1;
-        padding: 10px 16px;
-        border: none;
+        padding: 8px 16px;
         border-radius: 8px;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-cancel {
-        background: rgba(43, 70, 52, 0.1);
-        color: #2b4634;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        color: #25231F;
     }
 
     .btn-cancel:hover:not(:disabled) {
-        background: rgba(43, 70, 52, 0.15);
+        background: #EFE9DF;
     }
 
     .btn-submit {
-        background: #2b4634;
+        background: #25231F;
+        border: 1px solid transparent;
         color: white;
     }
 
     .btn-submit:hover:not(:disabled) {
-        background: #1f3226;
+        background: #365744;
     }
 
     .btn-cancel:disabled,
@@ -381,13 +374,16 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 500px;
+        min-height: 320px;
         width: 100%;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
     }
 
     .groups-list {
         display: grid;
-        gap: 12px;
+        gap: 8px;
         width: 100%;
     }
 
@@ -396,20 +392,19 @@
         align-items: center;
         gap: 12px;
         padding: 16px;
-        background: white;
-        border: 1px solid rgba(43, 70, 52, 0.15);
-        border-radius: 16px;
-        transition: all 0.2s ease;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 12px;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .group-item:hover {
-        border-color: rgba(43, 70, 52, 0.3);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+        border-color: rgba(37, 35, 31, 0.16);
     }
 
     .group-indicator {
-        width: 12px;
-        height: 12px;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         flex-shrink: 0;
     }
@@ -421,14 +416,14 @@
 
     .group-name {
         font-size: 15px;
-        font-weight: 600;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin: 0;
     }
 
     .group-description {
         font-size: 13px;
-        color: rgba(43, 70, 52, 0.6);
+        color: #7B7266;
         margin: 4px 0 0 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -439,9 +434,9 @@
         padding: 8px;
         background: none;
         border: none;
-        color: #dc3545;
+        color: #7B7266;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
         border-radius: 8px;
         display: flex;
         align-items: center;
@@ -449,10 +444,11 @@
     }
 
     .delete-btn:hover {
-        background: rgba(220, 53, 69, 0.1);
+        color: #B4473C;
+        background: rgba(180, 71, 60, 0.08);
     }
 
     .delete-btn:active {
-        transform: scale(0.95);
+        transform: scale(0.97);
     }
 </style>

@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { fly, fade } from 'svelte/transition';
+    import { fly } from 'svelte/transition';
+    import { Flame, Mountain, Sprout, X } from 'lucide-svelte';
 
     interface Props {
         visible: boolean;
@@ -12,11 +13,11 @@
 
     function getMessage() {
         if (currentStreak > 5) {
-            return `🔥 Your ${currentStreak}-day streak is waiting! Complete today's Amber session to keep it alive.`;
+            return `Your ${currentStreak}-day streak is still open. Finish an Amber session today to keep it.`;
         } else if (daysWithoutSession === 1) {
-            return '🌱 Ready to grow your forest? Let\'s start today\'s Amber session.';
+            return 'No Amber session yet today. Start one to grow your forest.';
         } else {
-            return `🪨 Your forest has been waiting ${daysWithoutSession} days. It\'s time to focus and help it recover.`;
+            return `It has been ${daysWithoutSession} days since your last session. One session helps your forest recover.`;
         }
     }
 
@@ -34,35 +35,35 @@
 {#if visible}
     <div
         class="fixed bottom-20 left-6 right-6 z-40 max-w-md"
-        in:fly={{ y: 100, duration: 300 }}
-        out:fly={{ y: 100, duration: 200 }}
+        in:fly={{ y: 8, duration: 300 }}
+        out:fly={{ y: 8, duration: 200 }}
     >
-        <div class="glass-card rounded-xl p-4 border border-resin-amber/30 bg-gradient-to-r from-resin-amber/10 via-resin-forest/5 to-resin-amber/5 shadow-lg">
+        <div class="rounded-xl border border-resin-charcoal/8 bg-resin-paper p-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
             <div class="flex items-start gap-3">
-                <div class="text-2xl mt-1 flex-shrink-0">
+                <div class="mt-0.5 flex-shrink-0 text-resin-muted" aria-hidden="true">
                     {#if currentStreak > 5}
-                        🔥
+                        <Flame size={18} strokeWidth={1.5} />
                     {:else if daysWithoutSession > 3}
-                        🪨
+                        <Mountain size={18} strokeWidth={1.5} />
                     {:else}
-                        🌱
+                        <Sprout size={18} strokeWidth={1.5} />
                     {/if}
                 </div>
 
                 <div class="flex-1 min-w-0">
-                    <p class="text-sm font-semibold text-resin-charcoal mb-2">
+                    <p class="mb-3 text-sm text-resin-charcoal">
                         {getMessage()}
                     </p>
                     <div class="flex gap-2">
                         <a
                             href="/amber"
-                            class="px-3 py-1.5 bg-resin-forest text-white text-xs font-bold rounded-lg hover:bg-resin-charcoal transition-colors inline-block"
+                            class="px-3 py-1.5 bg-resin-forest text-white text-xs font-medium rounded-lg hover:bg-resin-charcoal transition-colors inline-block"
                         >
                             {getButtonText()}
                         </a>
                         <button
                             onclick={onDismiss}
-                            class="px-3 py-1.5 bg-resin-earth/10 text-resin-earth text-xs font-bold rounded-lg hover:bg-resin-earth/20 transition-colors"
+                            class="px-3 py-1.5 text-resin-secondary text-xs font-medium rounded-lg hover:bg-resin-raised transition-colors"
                         >
                             Later
                         </button>
@@ -71,21 +72,12 @@
 
                 <button
                     onclick={onDismiss}
-                    class="flex-shrink-0 text-resin-earth/40 hover:text-resin-earth/70 transition-colors mt-1"
+                    class="flex-shrink-0 text-resin-muted transition-colors hover:text-resin-charcoal"
                     aria-label="Dismiss"
                 >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
+                    <X size={16} strokeWidth={1.5} />
                 </button>
             </div>
         </div>
     </div>
 {/if}
-
-<style>
-    .glass-card {
-        backdrop-filter: blur(12px);
-        background-color: rgba(255, 255, 255, 0.7);
-    }
-</style>

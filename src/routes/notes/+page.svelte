@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { CircleCheck } from 'lucide-svelte';
     import NotesEditor from "$lib/components/notes/NotesEditor.svelte";
     import { page } from "$app/stores";
     import { fade } from "svelte/transition";
@@ -116,8 +117,8 @@
         const id = selectedNoteId || (notes.length > 0 ? notes[0].id : "mock");
         const baseNote = notes.find((n: any) => n.id === id) || {
             id: id === "mock" ? "mock" : id,
-            title: "New Note",
-            content: "# New Note\n\nStart typing to create a note...",
+            title: "New note",
+            content: "# New note\n\nStart typing to create a note…",
             created_at: new Date().toISOString(),
         };
 
@@ -165,7 +166,7 @@
         }
 
         selectedNoteId = note.id;
-        showToast("Note saved!");
+        showToast("Note saved");
 
         // Update the notes array with the fresh data from server
         const noteIndex = notes.findIndex((n: any) => n.id === note.id);
@@ -259,19 +260,9 @@
 {#if toastMessage}
     <div
         transition:fade={{ duration: 200 }}
-        class="fixed bottom-[100px] left-1/2 -translate-x-1/2 px-5 py-3 bg-white text-[#2B4634] rounded-[22px] shadow-premium z-[100] font-semibold text-[14px] flex items-center gap-2"
+        class="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-3 bg-resin-paper border border-resin-charcoal/8 text-resin-charcoal rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] z-[100] font-medium text-sm flex items-center gap-2"
     >
-        <svg
-            class="w-4 h-4 text-[#2B4634]"
-            fill="currentColor"
-            viewBox="0 0 20 20"
-        >
-            <path
-                fill-rule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                clip-rule="evenodd"
-            ></path>
-        </svg>
+        <CircleCheck size={16} strokeWidth={1.5} class="text-resin-forest" aria-hidden="true" />
         {toastMessage}
     </div>
 {/if}

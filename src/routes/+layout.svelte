@@ -12,6 +12,8 @@
 	import { createNotesDataManager, createAmberDataManager } from "$lib/services/DataManager";
 	import DailyRitualPrompt from "$lib/components/groups/DailyRitualPrompt.svelte";
 	import OfflineIndicator from "$lib/components/ui/OfflineIndicator.svelte";
+	import "@fontsource-variable/dm-sans";
+	import "@fontsource/dm-serif-display";
 	import "./layout.css";
 
 	let { children, data } = $props();
@@ -325,93 +327,93 @@
 					{/if}
 					<a
 						href="/notes?reset"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Notes
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/map"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Map
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/amber"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Amber
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/rewards"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Forest
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/focus"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Focus
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/groups"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Groups
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 				<a
 					href="/account"
-					class="hover:text-resin-forest transition-colors relative group"
+					class="relative group"
 				>
 					Account
 					<span
-						class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+						class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 					></span>
 				</a>
 				{:else}
 					<a
 						href="/pricing"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Pricing
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/support"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Support
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
 						href="/login"
-						class="hover:text-resin-forest transition-colors relative group"
+						class="relative group"
 					>
 						Login
 						<span
-							class="absolute -bottom-1 left-0 w-0 h-0.5 bg-resin-forest/20 transition-all group-hover:w-full"
+							class="absolute bottom-1 left-3 right-3 h-px bg-resin-forest/30 origin-left scale-x-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100"
 						></span>
 					</a>
 					<a
@@ -420,9 +422,10 @@
 						rel="noopener noreferrer"
 						class="nav-cta"
 					>
-						Get the App
+						Get the app
 						<svg
 							class="w-4 h-4"
+							aria-hidden="true"
 							viewBox="0 0 20 20"
 							fill="currentColor"
 						>
@@ -448,7 +451,7 @@
 					viewBox="0 0 24 24"
 					stroke-width="1.5"
 					stroke="currentColor"
-					class="w-6 h-6 transition-transform duration-300 {isMobileMenuOpen
+					class="w-6 h-6 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] {isMobileMenuOpen
 						? 'rotate-90'
 						: ''}"
 				>
@@ -468,61 +471,61 @@
 			{#if session}
 				<a
 					href="/notes?reset"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Notes</a
 				>
 				<a
 					href="/map"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Map</a
 				>
 				<a
 					href="/amber"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Amber</a
 				>
 				<a
 					href="/rewards"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Forest</a
 				>
 			<a
 				href="/focus"
-				class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+				class="text-resin-charcoal"
 				onclick={() => (isMobileMenuOpen = false)}>Focus</a
 			>
 			<a
 				href="/groups"
-				class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+				class="text-resin-charcoal"
 				onclick={() => (isMobileMenuOpen = false)}>Groups</a
 			>
 			<a
 				href="/account"
-				class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+				class="text-resin-charcoal"
 				onclick={() => (isMobileMenuOpen = false)}>Account</a
 			>
 			{:else}
 				<a
 					href="/pricing"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Pricing</a
 				>
 				<a
 					href="/support"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Support</a
 				>
 				<a
 					href="/login"
-					class="text-xl font-bold font-serif text-resin-charcoal hover:text-resin-forest transition-colors"
+					class="text-resin-charcoal"
 					onclick={() => (isMobileMenuOpen = false)}>Login</a
 				>
 				<a
 					href="https://testflight.apple.com/join/yV53qa1z"
 					target="_blank"
 					rel="noopener noreferrer"
-					class="text-xl font-bold font-serif text-resin-forest"
-					onclick={() => (isMobileMenuOpen = false)}>Get the App</a
+					class="text-resin-forest"
+					onclick={() => (isMobileMenuOpen = false)}>Get the app</a
 				>
 			{/if}
 		</div>
@@ -540,41 +543,13 @@
 			</p>
 
 			<nav class="footer-nav">
-				<a
-					href="/"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Home</a
-				>
-				<a
-					href="/pricing"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Pricing</a
-				>
-				<a
-					href="/privacy"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Privacy</a
-				>
-				<a
-					href="/terms"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Terms</a
-				>
-				<a
-					href="/extension"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Web Shield</a
-				>
-				<a
-					href="/support"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Support</a
-				>
-				<a
-					href="/architecture"
-					class="hover:underline underline-offset-4 decoration-resin-amber/50"
-					>Architecture</a
-				>
+				<a href="/">Home</a>
+				<a href="/pricing">Pricing</a>
+				<a href="/privacy">Privacy</a>
+				<a href="/terms">Terms</a>
+				<a href="/extension">Web Shield</a>
+				<a href="/support">Support</a>
+				<a href="/architecture">Architecture</a>
 			</nav>
 		</div>
 	</footer>

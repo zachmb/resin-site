@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { ChevronLeft, ChevronRight, Flame, Zap, Gem } from 'lucide-svelte';
+    import { ChevronLeft, ChevronRight } from 'lucide-svelte';
 
     let activities: any[] = $state([]);
     let monthStats: any = $state({});
@@ -42,11 +42,11 @@
     function getActivityColor(activity: any): string {
         const level = getActivityLevel(activity);
         switch (true) {
-            case level === 0: return 'bg-gray-50';
-            case level <= 2: return 'bg-resin-forest/20';
-            case level <= 5: return 'bg-resin-forest/50';
-            case level <= 8: return 'bg-resin-forest/75';
-            default: return 'bg-resin-forest';
+            case level === 0: return 'bg-[#EFE9DF]/60';
+            case level <= 2: return 'bg-resin-amber/20';
+            case level <= 5: return 'bg-resin-amber/45';
+            case level <= 8: return 'bg-resin-amber/70';
+            default: return 'bg-resin-amber';
         }
     }
 
@@ -100,44 +100,43 @@
     <title>Activity Calendar | Resin</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-resin-forest/5 via-white to-resin-earth/5">
+<div class="min-h-screen bg-[#F5F0E8]">
     <div class="max-w-6xl mx-auto px-4 py-12">
         <!-- Header -->
-        <div class="mb-10">
-            <h1 class="text-4xl font-bold text-resin-charcoal flex items-center gap-3 mb-2">
-                <span class="text-4xl">📅</span>
-                Activity Calendar
-            </h1>
-            <p class="text-lg text-resin-earth/70">Track your daily focus and productivity</p>
+        <div class="mb-8">
+            <h1 class="text-4xl font-serif font-normal text-resin-charcoal mb-2 tracking-[-0.02em]">Activity calendar</h1>
+            <p class="text-base text-[#5E554A]">Focus time, finished plans and notes for each day</p>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Calendar -->
             <div class="lg:col-span-2">
-                <div class="glass-card rounded-lg p-6 border border-white/20 shadow-premium">
+                <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] shadow-[0_1px_2px_rgba(0,0,0,0.05)] p-6">
                     <!-- Month Navigation -->
                     <div class="flex items-center justify-between mb-6">
                         <button
                             onclick={previousMonth}
-                            class="p-2 hover:bg-resin-forest/10 rounded-lg transition-colors"
+                            aria-label="Previous month"
+                            class="p-2 rounded-lg text-[#5E554A] hover:bg-[#EFE9DF] hover:text-resin-charcoal transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
-                            <ChevronLeft size={20} class="text-resin-forest" />
+                            <ChevronLeft size={18} strokeWidth={1.5} />
                         </button>
 
-                        <h2 class="text-2xl font-bold text-resin-charcoal">{monthName}</h2>
+                        <h2 class="text-lg font-medium text-resin-charcoal tabular-nums">{monthName}</h2>
 
                         <button
                             onclick={nextMonth}
-                            class="p-2 hover:bg-resin-forest/10 rounded-lg transition-colors"
+                            aria-label="Next month"
+                            class="p-2 rounded-lg text-[#5E554A] hover:bg-[#EFE9DF] hover:text-resin-charcoal transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
-                            <ChevronRight size={20} class="text-resin-forest" />
+                            <ChevronRight size={18} strokeWidth={1.5} />
                         </button>
                     </div>
 
                     <!-- Day Headers -->
                     <div class="grid grid-cols-7 gap-2 mb-2">
                         {#each ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as day}
-                            <div class="text-center text-sm font-semibold text-resin-earth/60 py-2">
+                            <div class="text-center text-xs text-[#7B7266] py-2">
                                 {day}
                             </div>
                         {/each}
@@ -159,12 +158,9 @@
                             })}
                             <button
                                 onclick={() => selectedDate = date}
-                                class="aspect-square rounded-lg border-2 border-transparent hover:border-resin-forest/30 transition-all text-center flex flex-col items-center justify-center cursor-pointer {getActivityColor(activity)} {selectedDate?.getDate() === date.getDate() && selectedDate?.getMonth() === date.getMonth() ? 'border-resin-forest' : ''}"
+                                class="aspect-square rounded-lg border text-center flex items-center justify-center cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] {getActivityColor(activity)} {selectedDate?.getDate() === date.getDate() && selectedDate?.getMonth() === date.getMonth() ? 'border-resin-charcoal' : 'border-transparent hover:border-[rgba(37,35,31,0.2)]'}"
                             >
-                                <span class="text-sm font-semibold text-resin-charcoal">{i + 1}</span>
-                                {#if activity && getActivityLevel(activity) > 0}
-                                    <Flame size={12} class="text-orange-500 mt-1" />
-                                {/if}
+                                <span class="text-sm text-resin-charcoal tabular-nums">{i + 1}</span>
                             </button>
                         {/each}
                     </div>
@@ -174,76 +170,53 @@
             <!-- Stats Sidebar -->
             <div class="space-y-4">
                 <!-- Monthly Stats -->
-                <div class="glass-card rounded-lg p-6 border border-white/20 shadow-premium">
-                    <h3 class="text-lg font-bold text-resin-charcoal mb-4">Monthly Stats</h3>
+                <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] shadow-[0_1px_2px_rgba(0,0,0,0.05)] p-6">
+                    <h3 class="text-base font-medium text-resin-charcoal mb-4">This month</h3>
 
-                    <div class="space-y-4">
-                        <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-lg bg-resin-forest/10 flex items-center justify-center">
-                                <span class="text-xl">⏱️</span>
-                            </div>
-                            <div>
-                                <p class="text-xs text-resin-earth/60">Focus Time</p>
-                                <p class="text-xl font-bold text-resin-charcoal">{monthStats.totalFocus || 0} <span class="text-sm text-resin-earth/60 font-normal">min</span></p>
-                            </div>
+                    <div class="space-y-3">
+                        <div class="flex items-baseline justify-between">
+                            <p class="text-sm text-[#5E554A]">Focus time</p>
+                            <p class="text-lg font-medium text-resin-charcoal tabular-nums">{monthStats.totalFocus || 0} <span class="text-sm text-[#7B7266] font-normal">min</span></p>
                         </div>
-
-                        <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-lg bg-resin-amber/10 flex items-center justify-center">
-                                <span class="text-xl">✅</span>
-                            </div>
-                            <div>
-                                <p class="text-xs text-resin-earth/60">Plans Done</p>
-                                <p class="text-xl font-bold text-resin-charcoal">{monthStats.totalPlans || 0}</p>
-                            </div>
+                        <div class="flex items-baseline justify-between">
+                            <p class="text-sm text-[#5E554A]">Plans done</p>
+                            <p class="text-lg font-medium text-resin-charcoal tabular-nums">{monthStats.totalPlans || 0}</p>
                         </div>
-
-                        <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-lg bg-amber-100 flex items-center justify-center">
-                                <span class="text-xl">💎</span>
-                            </div>
-                            <div>
-                                <p class="text-xs text-resin-earth/60">Stones</p>
-                                <p class="text-xl font-bold text-resin-charcoal">{monthStats.totalStones || 0}</p>
-                            </div>
+                        <div class="flex items-baseline justify-between">
+                            <p class="text-sm text-[#5E554A]">Stones</p>
+                            <p class="text-lg font-medium text-resin-charcoal tabular-nums">{monthStats.totalStones || 0}</p>
                         </div>
-
-                        <div class="flex items-center gap-3">
-                            <div class="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center">
-                                <span class="text-xl">🔥</span>
-                            </div>
-                            <div>
-                                <p class="text-xs text-resin-earth/60">Productive Days</p>
-                                <p class="text-xl font-bold text-resin-charcoal">{monthStats.productiveDays || 0}</p>
-                            </div>
+                        <div class="flex items-baseline justify-between">
+                            <p class="text-sm text-[#5E554A]">Productive days</p>
+                            <p class="text-lg font-medium text-resin-charcoal tabular-nums">{monthStats.productiveDays || 0}</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- Legend -->
-                <div class="glass-card rounded-lg p-6 border border-white/20 shadow-premium">
-                    <h3 class="text-lg font-bold text-resin-charcoal mb-4">Activity Levels</h3>
+                <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] shadow-[0_1px_2px_rgba(0,0,0,0.05)] p-6">
+                    <h3 class="text-base font-medium text-resin-charcoal mb-4">Activity levels</h3>
 
                     <div class="space-y-2 text-sm">
                         <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded bg-gray-50 border border-gray-200"></div>
-                            <span class="text-resin-earth/70">No activity</span>
+                            <div class="w-4 h-4 rounded bg-[#EFE9DF]/60 border border-[rgba(37,35,31,0.08)]"></div>
+                            <span class="text-[#5E554A]">No activity</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded bg-resin-forest/20"></div>
-                            <span class="text-resin-earth/70">Light</span>
+                            <div class="w-4 h-4 rounded bg-resin-amber/20"></div>
+                            <span class="text-[#5E554A]">Light</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded bg-resin-forest/50"></div>
-                            <span class="text-resin-earth/70">Moderate</span>
+                            <div class="w-4 h-4 rounded bg-resin-amber/45"></div>
+                            <span class="text-[#5E554A]">Moderate</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded bg-resin-forest/75"></div>
-                            <span class="text-resin-earth/70">Active</span>
+                            <div class="w-4 h-4 rounded bg-resin-amber/70"></div>
+                            <span class="text-[#5E554A]">Active</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded bg-resin-forest"></div>
-                            <span class="text-resin-earth/70">Very Active</span>
+                            <div class="w-4 h-4 rounded bg-resin-amber"></div>
+                            <span class="text-[#5E554A]">Very active</span>
                         </div>
                     </div>
                 </div>

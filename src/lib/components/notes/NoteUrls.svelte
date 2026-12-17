@@ -1,6 +1,6 @@
 <script lang="ts">
     import { fade, slide } from "svelte/transition";
-    import { ExternalLink, X } from "lucide-svelte";
+    import { Plus, ExternalLink, X } from "lucide-svelte";
 
     let { urls = [], onAddUrl, onRemoveUrl } = $props<{
         urls: string[];
@@ -64,9 +64,9 @@
 
 	<div class="space-y-2">
 	    <div class="flex items-center justify-between">
-	        <div class="text-xs font-bold text-resin-earth/60 uppercase">Bookmarked URLs</div>
+	        <div class="text-xs text-resin-muted">Bookmarked links</div>
         {#if urls.length > 0}
-            <span class="text-xs font-semibold text-resin-forest">{urls.length} link{urls.length !== 1 ? "s" : ""}</span>
+            <span class="text-xs tabular-nums text-resin-muted">{urls.length} link{urls.length !== 1 ? "s" : ""}</span>
         {/if}
     </div>
 
@@ -74,27 +74,28 @@
         <div class="space-y-1.5" in:fade>
             {#each urls as url (url)}
                 {@const safeUrl = normalizeBookmarkUrl(url)}
-                <div class="flex items-center gap-2 px-2 py-1.5 rounded bg-resin-forest/5 border border-resin-forest/10 group hover:border-resin-forest/30 transition-colors" in:slide>
-                    <ExternalLink size={12} class="text-resin-forest/60 flex-shrink-0" />
+                <div class="flex items-center gap-2 px-2 py-1.5 rounded-md bg-resin-paper border border-resin-charcoal/8 group hover:bg-resin-raised transition-colors" in:slide>
+                    <ExternalLink size={16} strokeWidth={1.5} class="text-resin-muted flex-shrink-0" />
                     {#if safeUrl}
                         <a
                             href={safeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="text-xs text-resin-forest hover:text-resin-forest/80 truncate"
+                            class="text-xs text-resin-charcoal hover:text-resin-forest truncate"
                             title={safeUrl}
                         >
                             {getHostname(safeUrl)}
                         </a>
                     {:else}
-                        <span class="text-xs text-red-600 truncate">Unsafe link blocked</span>
+                        <span class="text-xs text-resin-error truncate">Unsafe link blocked</span>
                     {/if}
                     <button
                         onclick={() => onRemoveUrl(url)}
-                        class="ml-auto flex-shrink-0 p-0.5 rounded text-resin-earth/30 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
-                        title="Remove URL"
+                        class="ml-auto flex-shrink-0 p-0.5 rounded text-resin-muted hover:text-resin-error hover:bg-resin-error/8 transition-colors opacity-0 group-hover:opacity-100"
+                        title="Remove link"
+                        aria-label="Remove link"
                     >
-                        <X size={14} />
+                        <X size={16} strokeWidth={1.5} />
                     </button>
                 </div>
             {/each}
@@ -114,15 +115,15 @@
                         error = "";
                     };
 	                }}
-	                class="w-full px-2 py-1.5 text-xs rounded border border-resin-forest/20 bg-white focus:outline-none focus:border-resin-forest/50"
+	                class="w-full px-2 py-1.5 text-xs rounded-md border border-resin-charcoal/8 bg-white focus:outline-none focus:border-resin-amber/40"
 	            />
             {#if error}
-                <p class="text-[10px] text-red-600">{error}</p>
+                <p class="text-xs text-resin-error">{error}</p>
             {/if}
             <div class="flex gap-1.5">
                 <button
                     onclick={validateAndAdd}
-                    class="flex-1 text-[11px] font-bold px-2 py-1 rounded bg-resin-forest text-white hover:bg-resin-forest/90 transition-colors"
+                    class="flex-1 text-xs font-medium px-2 py-1 rounded-md bg-resin-charcoal text-white hover:bg-resin-forest transition-colors"
                 >
                     Add
                 </button>
@@ -131,7 +132,7 @@
                         showInput = false;
                         error = "";
                     }}
-                    class="flex-1 text-[11px] font-bold px-2 py-1 rounded border border-resin-earth/20 text-resin-earth/60 hover:bg-resin-earth/5 transition-colors"
+                    class="flex-1 text-xs font-medium px-2 py-1 rounded-md border border-resin-charcoal/8 text-resin-secondary hover:bg-resin-raised transition-colors"
                 >
                     Cancel
                 </button>
@@ -140,9 +141,9 @@
     {:else}
         <button
             onclick={() => (showInput = true)}
-            class="w-full text-xs font-semibold text-resin-forest/70 px-2 py-1.5 rounded border border-dashed border-resin-forest/30 hover:border-resin-forest/50 hover:bg-resin-forest/5 transition-colors"
+            class="w-full inline-flex items-center justify-center gap-1 text-xs font-medium text-resin-secondary px-2 py-1.5 rounded-md border border-dashed border-resin-charcoal/16 hover:bg-resin-raised transition-colors"
         >
-            + Add URL
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" /> Add link
         </button>
     {/if}
 </div>

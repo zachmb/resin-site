@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { fade, scale } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import { scrollLock } from '$lib/actions/scrollLock';
 
 	interface Props {
@@ -71,13 +72,13 @@
 	>
 		<div
 			bind:this={dialogEl}
-			class="resin-modal glass-card"
+			class="resin-modal"
 			style={MAXW[size]}
 			role="dialog"
 			aria-modal="true"
 			aria-label={title || undefined}
 			tabindex="-1"
-			transition:scale={{ duration: 180, start: 0.97, opacity: 0 }}
+			transition:scale={{ duration: 180, start: 0.98, opacity: 0, easing: cubicOut }}
 		>
 			{#if title}
 				<h2 class="resin-modal__title">{title}</h2>
@@ -97,20 +98,24 @@
 		justify-content: center;
 		padding: 1rem;
 		background: rgba(37, 35, 31, 0.32); /* resin-charcoal @ 32% */
-		backdrop-filter: blur(3px);
 	}
 	.resin-modal {
 		width: 100%;
 		max-height: calc(100dvh - 2rem);
 		overflow-y: auto;
-		border-radius: 0.75rem;
-		padding: 1.5rem;
+		border-radius: 16px;
+		padding: 24px;
+		border: 1px solid rgba(37, 35, 31, 0.08);
+		background: #fdfbf7;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 	}
 	.resin-modal__title {
-		font-family: 'DM Serif Display', Georgia, serif;
-		font-size: 1.25rem;
+		font-family: var(--font-sans);
+		font-size: 18px;
+		font-weight: 500;
+		line-height: 24px;
 		color: var(--color-resin-charcoal, #25231f);
-		margin: 0 0 0.75rem;
+		margin: 0 0 12px;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.resin-modal-backdrop, .resin-modal { transition: none !important; }

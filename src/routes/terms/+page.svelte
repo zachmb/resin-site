@@ -2,7 +2,7 @@
 </script>
 
 <main class="flex-grow max-w-4xl mx-auto px-6 py-20 w-full font-sans">
-    <h1 class="text-4xl font-bold font-serif text-resin-charcoal mb-8">
+    <h1 class="text-4xl md:text-5xl font-serif font-normal text-resin-charcoal mb-8">
         Terms of Service
     </h1>
 

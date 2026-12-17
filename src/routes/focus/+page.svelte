@@ -4,7 +4,7 @@
     import { invalidateAll } from '$app/navigation';
     import { onMount } from 'svelte';
     import FocusControl from '$lib/components/focus/FocusControl.svelte';
-    import { Circle, Calendar, Users, Clock, Trash2 } from 'lucide-svelte';
+    import { Calendar, Users, Clock, Trash2, Plus, ChevronRight, Repeat } from 'lucide-svelte';
     import type { ActionData, PageData } from './$types';
 
     let { data, form }: { data: PageData; form?: ActionData } = $props();
@@ -185,12 +185,12 @@
 
     const getSyncStatus = (session: any) => {
         if (session.device_scheduled === true) {
-            return { icon: '✓', label: 'Synced to device', color: 'bg-green-400/10 border-green-400/20 text-green-700' };
+            return { icon: '', label: 'Synced to device', color: 'text-resin-forest' };
         }
         if (deviceCount === 0) {
-            return { icon: '⚠', label: 'No device connected', color: 'bg-gray-400/10 border-gray-400/20 text-gray-600' };
+            return { icon: '', label: 'No device connected', color: 'text-resin-muted' };
         }
-        return { icon: '⟳', label: 'Pending device sync', color: 'bg-resin-amber/10 border-resin-amber/20 text-resin-amber animate-pulse' };
+        return { icon: '', label: 'Pending device sync', color: 'text-resin-amber-ink' };
     };
 
     const hasActiveProtectedSession = $derived(
@@ -258,25 +258,25 @@
 <main class="w-full min-h-screen pt-28 pb-20 px-4 sm:px-6 max-w-6xl mx-auto">
     <!-- Header -->
     <div class="mb-12">
-        <h1 class="text-3xl font-serif font-bold text-resin-charcoal">
-            Focus Sessions
+        <h1 class="text-4xl font-serif font-normal text-resin-charcoal">
+            Focus sessions
         </h1>
-        <p class="text-resin-earth/60 font-medium mt-2">
+        <p class="mt-2 max-w-2xl text-resin-secondary">
             Type one thing, activate it, and Resin protects the focus window across your devices.
         </p>
         {#if form?.error}
-            <div class="mt-4 max-w-2xl rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+            <div class="mt-4 max-w-2xl rounded-xl border border-resin-error/20 bg-resin-error/8 p-4 text-sm text-resin-error" role="alert">
                 {form.error}
             </div>
         {/if}
         {#if data.focusDataLoadFailed}
-            <div class="mt-4 max-w-2xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
+            <div class="mt-4 max-w-2xl rounded-xl border border-resin-amber/30 bg-resin-amber/8 p-4 text-sm text-resin-charcoal" role="alert">
                 Some focus data could not be loaded. Existing protection may still be active; retry before changing sessions.
-                <button class="ml-2 font-semibold underline" onclick={() => invalidateAll()}>Retry</button>
+                <button class="ml-2 font-medium underline" onclick={() => invalidateAll()}>Retry</button>
             </div>
         {/if}
         <div
-            class="mt-5 flex max-w-2xl flex-col gap-2 rounded-2xl border border-resin-forest/15 bg-white/65 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+            class="mt-5 flex max-w-2xl flex-col gap-2 rounded-xl border border-resin-charcoal/8 bg-resin-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             role="status"
             aria-live="polite"
             aria-atomic="true"
@@ -286,15 +286,15 @@
             <div class="flex items-start gap-3">
                 <span class="mt-1 h-2.5 w-2.5 rounded-full {pageProtectionStatus === 'Protected' ? 'bg-resin-forest' : pageProtectionStatus === 'Needs setup' || pageProtectionStatus === 'Recovering' ? 'bg-resin-amber' : 'bg-resin-earth/40'}" aria-hidden="true"></span>
                 <div>
-                    <span id="page-protection-label" class="text-xs font-bold uppercase tracking-wider text-resin-earth/50">Protection status</span>
-                    <div id="page-protection-status" class="text-sm font-bold text-resin-charcoal">{pageProtectionStatus}</div>
-                    <p id="page-protection-copy" class="text-xs font-medium text-resin-earth/65">{pageProtectionCopy}</p>
+                    <span id="page-protection-label" class="text-xs text-resin-muted">Protection status</span>
+                    <div id="page-protection-status" class="text-sm font-medium text-resin-charcoal">{pageProtectionStatus}</div>
+                    <p id="page-protection-copy" class="text-xs text-resin-secondary">{pageProtectionCopy}</p>
                 </div>
             </div>
             <button
                 onclick={() => invalidateAll()}
                 aria-label="Retry protection sync"
-                class="text-left text-xs font-bold text-resin-forest hover:text-resin-amber transition-colors sm:text-right"
+                class="text-left text-xs font-medium text-resin-forest transition-colors hover:text-resin-charcoal sm:text-right"
             >
                 Retry sync
             </button>
@@ -302,16 +302,16 @@
     </div>
 
     {#if recoveryCopy}
-        <section class="mb-8 rounded-3xl border border-resin-amber/25 bg-resin-amber/10 p-5 shadow-sm" transition:fade>
-            <p class="text-xs font-bold uppercase tracking-wider text-resin-amber">Recovery path</p>
-            <h2 class="mt-1 text-2xl font-serif font-bold text-resin-charcoal">{recoveryCopy.title}</h2>
-            <p class="mt-2 max-w-3xl text-sm font-medium leading-relaxed text-resin-earth/75">{recoveryCopy.body}</p>
+        <section class="mb-8 rounded-2xl border border-resin-charcoal/8 bg-resin-paper p-6" transition:fade>
+            <p class="text-xs font-medium text-resin-amber-ink">Recovery path</p>
+            <h2 class="mt-1 text-2xl font-serif font-normal text-resin-charcoal">{recoveryCopy.title}</h2>
+            <p class="mt-2 max-w-3xl text-sm leading-relaxed text-resin-secondary">{recoveryCopy.body}</p>
             <button
-                class="mt-4 rounded-xl bg-resin-charcoal px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-resin-forest"
+                class="mt-4 rounded-lg bg-resin-charcoal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-resin-forest"
                 onclick={() => {
                     suggestedFocusDuration = 10;
                     recoveryMode = null;
-                    document.querySelector<HTMLInputElement>('input[placeholder="What are we focusing on?"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    document.querySelector<HTMLInputElement>('input[placeholder="What are you working on"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }}
             >
                 {recoveryCopy.cta}
@@ -327,57 +327,55 @@
     <!-- Focus Groups -->
     <section class="mb-12" transition:fade>
         <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-resin-charcoal flex items-center gap-3">
-                <Users class="w-6 h-6 text-resin-forest" />
-                Your Groups {#if groups.length > 0}({groups.length}){/if}
+            <h2 class="text-xl font-medium text-resin-charcoal flex items-center gap-2">
+                <Users size={18} strokeWidth={1.5} class="text-resin-muted" />
+                Your groups {#if groups.length > 0}({groups.length}){/if}
             </h2>
             <div class="flex items-center gap-2">
                 <button
                     onclick={() => (showCreateGroupForm = !showCreateGroupForm)}
-                    class="px-4 py-2 bg-resin-amber/10 border border-resin-amber/30 text-resin-amber rounded-lg text-xs font-bold hover:bg-resin-amber/20 transition-all flex items-center gap-2"
+                    class="flex items-center gap-2 rounded-lg border border-resin-charcoal/8 bg-resin-paper px-3 py-2 text-sm font-medium text-resin-charcoal transition-colors hover:bg-resin-raised"
                 >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
+                    <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                     Create
                 </button>
                 <a
                     href="/groups"
-                    class="px-4 py-2 bg-resin-forest text-white rounded-lg text-xs font-bold hover:bg-resin-forest/80 transition-all"
+                    class="px-4 py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors"
                 >
-                    All Groups
+                    All groups
                 </a>
             </div>
         </div>
 
         <!-- Create Group Form Modal -->
         {#if showCreateGroupForm}
-            <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 backdrop-blur-sm p-4" transition:fade>
-                <div class="bg-white rounded-lg p-8 max-w-md w-full shadow-2xl" transition:slide={{ duration: 300 }}>
-                    <h3 class="text-2xl font-serif font-bold text-resin-charcoal mb-6">Create New Group</h3>
+            <div class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-50 p-4" transition:fade>
+                <div class="w-full max-w-md rounded-2xl border border-resin-charcoal/8 bg-resin-paper p-6 shadow-[0_8px_24px_rgba(0,0,0,0.06)]" transition:slide={{ duration: 300 }}>
+                    <h3 class="mb-6 text-2xl font-serif font-normal text-resin-charcoal">New group</h3>
 
                     {#if groupFormError}
-                        <div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+                        <div class="mb-4 p-3 bg-resin-error/8 border border-resin-error/20 text-resin-error rounded-lg text-sm">
                             {groupFormError}
                         </div>
                     {/if}
 
                     <div class="mb-4">
-                        <label for="groupName" class="block text-sm font-semibold text-resin-charcoal mb-2">
-                            Group Name *
+                        <label for="groupName" class="block text-sm font-medium text-resin-charcoal mb-2">
+                            Group name
                         </label>
                         <input
                             id="groupName"
                             type="text"
                             bind:value={groupFormData.name}
-                            placeholder="e.g., Morning Study Squad"
-                            class="w-full px-4 py-2 border border-resin-forest/20 rounded-lg focus:outline-none focus:border-resin-forest focus:ring-2 focus:ring-resin-forest/20"
+                            placeholder="Morning study group"
+                            class="w-full px-4 py-2 border border-resin-charcoal/8 rounded-lg focus:outline-none focus:border-resin-forest focus:ring-2 focus:ring-resin-forest/20"
                             disabled={isCreatingGroup}
                         />
                     </div>
 
                     <div class="mb-6">
-                        <label for="groupDesc" class="block text-sm font-semibold text-resin-charcoal mb-2">
+                        <label for="groupDesc" class="block text-sm font-medium text-resin-charcoal mb-2">
                             Description (optional)
                         </label>
                         <textarea
@@ -385,7 +383,7 @@
                             bind:value={groupFormData.description}
                             placeholder="What's this group about?"
                             rows="3"
-                            class="w-full px-4 py-2 border border-resin-forest/20 rounded-lg focus:outline-none focus:border-resin-forest focus:ring-2 focus:ring-resin-forest/20 resize-none"
+                            class="w-full px-4 py-2 border border-resin-charcoal/8 rounded-lg focus:outline-none focus:border-resin-forest focus:ring-2 focus:ring-resin-forest/20 resize-none"
                             disabled={isCreatingGroup}
                         ></textarea>
                     </div>
@@ -397,17 +395,17 @@
                                 groupFormError = '';
                                 groupFormData = { name: '', description: '' };
                             }}
-                            class="flex-1 px-4 py-2 border border-resin-forest/20 text-resin-charcoal rounded-lg font-semibold hover:bg-resin-forest/5 transition-all"
+                            class="flex-1 px-4 py-2 border border-resin-charcoal/8 text-resin-charcoal rounded-lg font-medium hover:bg-resin-raised transition-colors"
                             disabled={isCreatingGroup}
                         >
                             Cancel
                         </button>
                         <button
                             onclick={handleCreateGroup}
-                            class="flex-1 px-4 py-2 bg-resin-forest text-white rounded-lg font-semibold hover:bg-resin-forest/90 transition-all disabled:opacity-50"
+                            class="flex-1 px-4 py-2 bg-resin-forest text-white rounded-lg font-medium hover:bg-resin-charcoal transition-colors disabled:opacity-50"
                             disabled={isCreatingGroup || !groupFormData.name.trim()}
                         >
-                            {isCreatingGroup ? 'Creating...' : 'Create Group'}
+                            {isCreatingGroup ? 'Creating…' : 'Create group'}
                         </button>
                     </div>
                 </div>
@@ -419,40 +417,40 @@
                 {#each groups.slice(0, 3) as group (group.id)}
                     <a
                         href="/groups/{group.id}"
-                        class="glass-card rounded-lg p-6 border border-resin-forest/10 hover:border-resin-forest/30 transition-all group/card"
+                        class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-6 hover:border-resin-forest/30 transition-colors group/card"
                     >
                         <div class="mb-4">
-                            <h3 class="font-bold text-resin-charcoal group-hover/card:text-resin-forest transition-colors">
+                            <h3 class="font-medium text-resin-charcoal group-hover/card:text-resin-forest transition-colors">
                                 {group.name}
                             </h3>
-                            <p class="text-xs text-resin-earth/60 mt-1">
+                            <p class="text-xs text-resin-muted mt-1">
                                 {group.userRole}
                             </p>
                         </div>
 
                         {#if group.description}
-                            <p class="text-xs text-resin-earth/70 leading-relaxed mb-4 line-clamp-2">
+                            <p class="text-xs text-resin-muted leading-relaxed mb-4 line-clamp-2">
                                 {group.description}
                             </p>
                         {/if}
 
-                        <div class="flex items-center justify-between text-xs text-resin-earth/50">
+                        <div class="flex items-center justify-between text-xs text-resin-muted">
                             <span>Joined {new Date(group.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-                            <span class="text-resin-forest font-bold">→</span>
+                            <ChevronRight size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" />
                         </div>
                     </a>
                 {/each}
             </div>
         {:else}
-            <div class="text-center py-12 px-6 bg-gradient-to-br from-resin-forest/5 to-transparent rounded-lg border border-resin-forest/10">
-                <Users class="w-12 h-12 text-resin-forest/30 mx-auto mb-4" />
-                <p class="text-resin-charcoal font-semibold mb-2">No groups yet</p>
-                <p class="text-sm text-resin-earth/60 mb-4">Create one or ask a friend to invite you</p>
+            <div class="rounded-2xl border border-resin-charcoal/8 bg-resin-paper px-6 py-12 text-center">
+                <Users size={18} strokeWidth={1.5} class="mx-auto mb-4 text-resin-muted" />
+                <p class="text-resin-charcoal font-medium mb-2">No groups yet</p>
+                <p class="text-sm text-resin-muted mb-4">Create one or ask a friend to invite you</p>
                 <button
                     onclick={() => (showCreateGroupForm = true)}
-                    class="px-4 py-2 bg-resin-forest text-white rounded-lg text-sm font-semibold hover:bg-resin-forest/80 transition-all"
+                    class="px-4 py-2 bg-resin-forest text-white rounded-lg text-sm font-medium hover:bg-resin-charcoal transition-colors"
                 >
-                    Create Your First Group
+                    Create a group
                 </button>
             </div>
         {/if}
@@ -461,49 +459,43 @@
     <!-- Active Sessions -->
     {#if activeSessions.length > 0}
         <section class="mb-12" transition:fade>
-            <h2 class="text-2xl font-bold text-resin-charcoal mb-6 flex items-center gap-3">
-                <Circle class="w-6 h-6 text-resin-amber fill-current" />
-                Active Now ({activeSessions.length})
+            <h2 class="text-xl font-medium text-resin-charcoal mb-6 flex items-center gap-2">
+                <span class="inline-block h-2.5 w-2.5 shrink-0 rotate-45 rounded-full rounded-tl-none bg-resin-amber" aria-hidden="true"></span>
+                Active now <span class="text-resin-muted tabular-nums">{activeSessions.length}</span>
             </h2>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {#each activeSessions as session (session.id)}
-                    <div class="glass-card rounded-lg p-6 border border-resin-amber/30 bg-resin-amber/5" transition:slide>
+                    <div class="rounded-xl border border-resin-amber/30 bg-resin-paper p-6" transition:slide>
                         <div class="flex items-start justify-between mb-3">
                             <div class="flex-1">
-                                <h3 class="font-bold text-resin-charcoal">{session.title}</h3>
-                                <p class="text-xs text-resin-earth/60 mt-1">
+                                <h3 class="font-medium text-resin-charcoal">{session.title}</h3>
+                                <p class="text-xs text-resin-muted mt-1">
                                     {formatTime(session.start_time)} - {formatTime(session.end_time)}
                                 </p>
                                 <div class="mt-2">
                                     {#if session.device_scheduled === true}
-                                        <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-green-400/10 border border-green-400/20 text-green-700">
-                                            ✓ Synced to device
-                                        </span>
+                                        <span class="inline-flex items-center gap-2 text-xs text-resin-secondary"><span class="h-1.5 w-1.5 rounded-full bg-resin-forest" aria-hidden="true"></span>Synced to device</span>
                                     {:else if deviceCount === 0}
-                                        <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-gray-400/10 border border-gray-400/20 text-gray-600">
-                                            ⚠ No device connected
-                                        </span>
+                                        <span class="inline-flex items-center gap-2 text-xs text-resin-muted"><span class="h-1.5 w-1.5 rounded-full bg-resin-earth/40" aria-hidden="true"></span>No device connected</span>
                                     {:else}
-                                        <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-resin-amber/10 border border-resin-amber/20 text-resin-amber animate-pulse">
-                                            ⟳ Pending device sync
-                                        </span>
+                                        <span class="inline-flex items-center gap-2 text-xs text-resin-secondary"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-resin-amber" aria-hidden="true"></span>Pending device sync</span>
                                     {/if}
                                 </div>
                             </div>
-                            <div class="w-3 h-3 rounded-full bg-resin-amber animate-pulse flex-shrink-0"></div>
+                            <span class="inline-block h-2.5 w-2.5 shrink-0 rotate-45 rounded-full rounded-tl-none bg-resin-amber" aria-hidden="true"></span>
                         </div>
 
                         <div class="mb-4">
                             <div class="flex items-center justify-between text-xs mb-2">
-                                <span class="text-resin-earth/60">Progress</span>
-                                <span class="font-bold text-resin-charcoal">
+                                <span class="text-resin-muted">Progress</span>
+                                <span class="font-medium tabular-nums text-resin-charcoal">
                                     {Math.round((new Date().getTime() - new Date(session.start_time).getTime()) / (new Date(session.end_time).getTime() - new Date(session.start_time).getTime()) * 100)}%
                                 </span>
                             </div>
-                            <div class="h-2 bg-resin-earth/10 rounded-full overflow-hidden">
+                            <div class="h-1.5 overflow-hidden rounded-full bg-resin-raised">
                                 <div
-                                    class="h-full bg-resin-amber transition-all"
+                                    class="h-full bg-resin-amber"
                                     style="width: {Math.round((new Date().getTime() - new Date(session.start_time).getTime()) / (new Date(session.end_time).getTime() - new Date(session.start_time).getTime()) * 100)}%"
                                 ></div>
                             </div>
@@ -519,9 +511,9 @@
                             <input type="hidden" name="sessionId" value={session.id} />
                             <button
                                 type="submit"
-                                class="w-full text-xs font-bold text-resin-amber hover:text-red-500 transition-colors py-2"
+                                class="w-full py-2 text-sm font-medium text-resin-secondary transition-colors hover:text-resin-error"
                             >
-                                End Session Early
+                                End session early
                             </button>
                         </form>
                     </div>
@@ -533,15 +525,16 @@
     <!-- Scheduled Sessions -->
     <section class="mb-12">
         <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-resin-charcoal flex items-center gap-3">
-                <Calendar class="w-6 h-6 text-resin-forest" />
-                Scheduled Sessions
+            <h2 class="text-xl font-medium text-resin-charcoal flex items-center gap-2">
+                <Calendar size={18} strokeWidth={1.5} class="text-resin-muted" />
+                Scheduled sessions
             </h2>
             <button
                 onclick={() => showScheduleForm = !showScheduleForm}
-                class="px-4 py-2 bg-resin-forest text-white rounded-lg text-xs font-bold hover:bg-resin-forest/80 transition-all"
+                class="px-4 py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors"
             >
-                + Schedule
+                <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                Schedule
             </button>
         </div>
 
@@ -550,13 +543,13 @@
                 method="POST"
                 action="?/scheduleSession"
                 use:enhance
-                class="glass-card rounded-lg p-6 mb-6 border border-resin-forest/20 bg-resin-forest/5"
+                class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-6 mb-6"
                 transition:slide
             >
                 <input type="hidden" name="start_iso" value={localDateTimeToIso(scheduleDate, scheduleTime)} />
                 <div class="space-y-4">
                     <div>
-	                        <label for="schedule-title" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                        <label for="schedule-title" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                            What are you focusing on?
 	                        </label>
 	                        <input
@@ -564,15 +557,15 @@
 	                            type="text"
                             name="title"
                             bind:value={scheduleTitle}
-                            placeholder="e.g., Deep Work Session"
+                            placeholder="Deep work"
                             required
-                            class="w-full bg-white/70 border border-resin-forest/20 rounded-lg px-4 py-3 text-sm text-resin-charcoal placeholder:text-resin-earth/40 focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-all"
+                            class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal placeholder:text-resin-muted focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-colors"
                         />
                     </div>
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-	                            <label for="schedule-date" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                            <label for="schedule-date" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                Date
 	                            </label>
 	                            <input
@@ -581,12 +574,12 @@
                                 name="date"
                                 bind:value={scheduleDate}
                                 required
-                                class="w-full bg-white/70 border border-resin-forest/20 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-all"
+                                class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-colors"
                             />
                         </div>
 
                         <div>
-	                            <label for="schedule-time" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                            <label for="schedule-time" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                Time
 	                            </label>
 	                            <input
@@ -595,13 +588,13 @@
                                 name="time"
                                 bind:value={scheduleTime}
                                 required
-                                class="w-full bg-white/70 border border-resin-forest/20 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-all"
+                                class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-colors"
                             />
                         </div>
                     </div>
 
                     <div>
-	                        <label for="schedule-duration" class="block text-xs font-bold text-resin-charcoal mb-3">
+	                        <label for="schedule-duration" class="block text-xs font-medium text-resin-charcoal mb-3">
 	                            Duration: {scheduleDuration} minutes
 	                        </label>
 	                        <input
@@ -614,7 +607,7 @@
                             step="15"
                             class="w-full"
                         />
-                        <div class="flex justify-between text-xs text-resin-earth/60 mt-2">
+                        <div class="flex justify-between text-xs text-resin-muted mt-2">
                             <span>15 min</span>
                             <span>8 hours</span>
                         </div>
@@ -624,14 +617,14 @@
                         <button
                             type="submit"
                             disabled={!scheduleTitle.trim()}
-                            class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-bold hover:bg-resin-forest/80 transition-all disabled:opacity-50"
+                            class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors disabled:opacity-50"
                         >
-                            Schedule Session
+                            Schedule session
                         </button>
                         <button
                             type="button"
                             onclick={() => showScheduleForm = false}
-                            class="flex-1 py-2 bg-resin-earth/10 text-resin-earth rounded-lg text-xs font-bold hover:bg-resin-earth/20 transition-all"
+                            class="flex-1 py-2 bg-resin-raised text-resin-secondary rounded-lg text-xs font-medium hover:bg-[#E6DED1] transition-colors"
                         >
                             Cancel
                         </button>
@@ -643,7 +636,7 @@
         {#if scheduledSessions.length > 0}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {#each scheduledSessions as session (session.id)}
-                    <div class="glass-card rounded-lg p-6 border border-resin-forest/20" transition:slide>
+                    <div class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-6" transition:slide>
                         {#if editingSessionId === session.id}
                             <form
                                 method="POST"
@@ -661,7 +654,7 @@
                                 <input type="hidden" name="start_iso" value={localDateTimeToIso(editSessionData[session.id].date, editSessionData[session.id].time)} />
 
                                 <div>
-	                                    <label for={`edit-title-${session.id}`} class="block text-xs font-bold text-resin-charcoal mb-2">
+	                                    <label for={`edit-title-${session.id}`} class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                        Title
 	                                    </label>
 	                                    <input
@@ -670,13 +663,13 @@
                                         name="title"
                                         bind:value={editSessionData[session.id].title}
                                         required
-                                        class="w-full bg-white/70 border border-resin-forest/20 rounded-lg px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-all"
+                                        class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-colors"
                                     />
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
-	                                        <label for={`edit-date-${session.id}`} class="block text-xs font-bold text-resin-charcoal mb-2">
+	                                        <label for={`edit-date-${session.id}`} class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                            Date
 	                                        </label>
 	                                        <input
@@ -685,12 +678,12 @@
                                             name="date"
                                             bind:value={editSessionData[session.id].date}
                                             required
-                                            class="w-full bg-white/70 border border-resin-forest/20 rounded-lg px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-all"
+                                            class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-colors"
                                         />
                                     </div>
 
                                     <div>
-	                                        <label for={`edit-time-${session.id}`} class="block text-xs font-bold text-resin-charcoal mb-2">
+	                                        <label for={`edit-time-${session.id}`} class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                            Time
 	                                        </label>
 	                                        <input
@@ -699,13 +692,13 @@
                                             name="time"
                                             bind:value={editSessionData[session.id].time}
                                             required
-                                            class="w-full bg-white/70 border border-resin-forest/20 rounded-lg px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-all"
+                                            class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-forest/30 transition-colors"
                                         />
                                     </div>
                                 </div>
 
                                 <div>
-	                                    <label for={`edit-duration-${session.id}`} class="block text-xs font-bold text-resin-charcoal mb-2">
+	                                    <label for={`edit-duration-${session.id}`} class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                        Duration: {editSessionData[session.id].duration} min
 	                                    </label>
 	                                    <input
@@ -723,37 +716,31 @@
                                 <div class="flex gap-2 pt-2">
                                     <button
                                         type="submit"
-                                        class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-bold hover:bg-resin-forest/80 transition-all"
+                                        class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors"
                                     >
-                                        Save Changes
+                                        Save changes
                                     </button>
                                     <button
                                         type="button"
                                         onclick={cancelEditingSession}
-                                        class="flex-1 py-2 bg-resin-earth/10 text-resin-earth rounded-lg text-xs font-bold hover:bg-resin-earth/20 transition-all"
+                                        class="flex-1 py-2 bg-resin-raised text-resin-secondary rounded-lg text-xs font-medium hover:bg-[#E6DED1] transition-colors"
                                     >
                                         Cancel
                                     </button>
                                 </div>
                             </form>
                         {:else}
-                            <h3 class="font-bold text-resin-charcoal mb-1">{session.title}</h3>
-                            <p class="text-xs text-resin-earth/60 mb-2">
+                            <h3 class="font-medium text-resin-charcoal mb-1">{session.title}</h3>
+                            <p class="text-xs text-resin-muted mb-2">
                                 {formatDateTime(session.start_time)} • {Math.round((new Date(session.end_time).getTime() - new Date(session.start_time).getTime()) / 60000)} min
                             </p>
                             <div class="mb-4">
                                 {#if session.device_scheduled === true}
-                                    <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-green-400/10 border border-green-400/20 text-green-700">
-                                        ✓ Synced to device
-                                    </span>
+                                    <span class="inline-flex items-center gap-2 text-xs text-resin-secondary"><span class="h-1.5 w-1.5 rounded-full bg-resin-forest" aria-hidden="true"></span>Synced to device</span>
                                 {:else if deviceCount === 0}
-                                    <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-gray-400/10 border border-gray-400/20 text-gray-600">
-                                        ⚠ No device connected
-                                    </span>
+                                    <span class="inline-flex items-center gap-2 text-xs text-resin-muted"><span class="h-1.5 w-1.5 rounded-full bg-resin-earth/40" aria-hidden="true"></span>No device connected</span>
                                 {:else}
-                                    <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-resin-amber/10 border border-resin-amber/20 text-resin-amber animate-pulse">
-                                        ⟳ Pending device sync
-                                    </span>
+                                    <span class="inline-flex items-center gap-2 text-xs text-resin-secondary"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-resin-amber" aria-hidden="true"></span>Pending device sync</span>
                                 {/if}
                             </div>
 
@@ -783,17 +770,17 @@
                                     <input type="hidden" name="daysOfWeek" value={Object.entries(recurringDays).filter(([_, checked]) => checked).map(([day]) => day).join(',')} />
                                     <input type="hidden" name="timezone" value={browserTimezone} />
                                     <div>
-	                                        <div class="block text-xs font-bold text-resin-charcoal mb-2">
-	                                            Repeat On
+	                                        <div class="block text-xs font-medium text-resin-charcoal mb-2">
+	                                            Repeat on
 	                                        </div>
                                         <div class="flex flex-wrap gap-2">
                                             {#each dayOfWeekAbbr as day}
                                                 <button
                                                     type="button"
                                                     onclick={() => recurringDays[day] = !recurringDays[day]}
-                                                    class="px-3 py-1 rounded-lg text-xs font-bold transition-all {recurringDays[day]
+                                                    class="px-3 py-1 rounded-lg text-xs font-medium transition-colors {recurringDays[day]
                                                         ? 'bg-resin-forest text-white'
-                                                        : 'bg-resin-earth/10 text-resin-earth hover:bg-resin-earth/20'}"
+                                                        : 'bg-resin-raised text-resin-secondary hover:bg-[#E6DED1]'}"
                                                 >
                                                     {day}
                                                 </button>
@@ -804,14 +791,14 @@
                                         <button
                                             type="submit"
                                             disabled={Object.values(recurringDays).every(v => !v)}
-                                            class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-bold hover:bg-resin-forest/80 transition-all disabled:opacity-50"
+                                            class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors disabled:opacity-50"
                                         >
-                                            Create Routine
+                                            Create routine
                                         </button>
                                         <button
                                             type="button"
                                             onclick={() => recurringSessionId = null}
-                                            class="flex-1 py-2 bg-resin-earth/10 text-resin-earth rounded-lg text-xs font-bold hover:bg-resin-earth/20 transition-all"
+                                            class="flex-1 py-2 bg-resin-raised text-resin-secondary rounded-lg text-xs font-medium hover:bg-[#E6DED1] transition-colors"
                                         >
                                             Cancel
                                         </button>
@@ -838,15 +825,16 @@
                                             };
                                         }
                                     }}
-                                    class="flex-1 text-xs font-bold text-resin-amber hover:text-resin-amber/80 transition-colors"
+                                    class="flex flex-1 items-center justify-center gap-2 text-xs font-medium text-resin-secondary transition-colors hover:text-resin-charcoal"
                                 >
-                                    ↻ Make Recurring
+                                    <Repeat size={16} strokeWidth={1.5} aria-hidden="true" />
+                                    Make recurring
                                 </button>
 
                                 <button
                                     type="button"
                                     onclick={() => startEditingSession(session)}
-                                    class="flex-1 text-xs font-bold text-resin-forest hover:text-resin-forest/80 transition-colors"
+                                    class="flex-1 text-xs font-medium text-resin-forest hover:text-resin-forest/80 transition-colors"
                                 >
                                     Edit
                                 </button>
@@ -862,7 +850,7 @@
                                     <input type="hidden" name="sessionId" value={session.id} />
                                     <button
                                         type="submit"
-                                        class="w-full text-xs font-bold text-resin-earth/60 hover:text-red-500 transition-colors"
+                                        class="w-full text-xs font-medium text-resin-muted hover:text-resin-error transition-colors"
                                     >
                                         Delete
                                     </button>
@@ -873,32 +861,33 @@
                 {/each}
             </div>
         {:else if !showScheduleForm}
-            <p class="text-resin-earth/60 text-sm">No scheduled sessions yet.</p>
+            <p class="text-sm text-resin-muted">No scheduled sessions</p>
         {/if}
     </section>
 
     <!-- Focus with Friends -->
     <section class="mb-12">
         <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-resin-charcoal flex items-center gap-3">
-                <Users class="w-6 h-6 text-resin-amber" />
-                Focus with Friends
+            <h2 class="text-xl font-medium text-resin-charcoal flex items-center gap-2">
+                <Users size={18} strokeWidth={1.5} class="text-resin-muted" />
+                Focus with friends
             </h2>
             {#if friends.length > 0}
                 <button
                     onclick={() => showInviteForm = !showInviteForm}
-                    class="px-4 py-2 bg-resin-amber text-resin-charcoal rounded-lg text-xs font-bold hover:bg-resin-amber/90 transition-all"
+                    class="flex items-center gap-2 rounded-lg bg-resin-forest px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-resin-charcoal"
                 >
-                    + Invite Friend
+                    <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                    Invite a friend
                 </button>
             {/if}
         </div>
 
         {#if friends.length === 0}
-            <div class="glass-card rounded-lg p-8 text-center border border-resin-forest/20">
-                <p class="text-resin-earth/60 mb-2">You don't have any friends yet!</p>
-                <a href="/friends" class="text-xs font-bold text-resin-amber hover:text-resin-amber/80 transition-colors">
-                    Add friends →
+            <div class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-8 text-center">
+                <p class="text-resin-muted mb-2">No friends added yet</p>
+                <a href="/friends" class="text-sm font-medium text-resin-forest transition-colors hover:text-resin-charcoal">
+                    Add friends
                 </a>
             </div>
         {:else}
@@ -907,23 +896,23 @@
                     method="POST"
                     action="?/inviteFriendToFocus"
                     use:enhance
-                    class="glass-card rounded-lg p-6 mb-6 border border-resin-amber/20 bg-resin-amber/5"
+                    class="mb-6 rounded-xl border border-resin-charcoal/8 bg-resin-paper p-6"
                     transition:slide
                 >
                     <input type="hidden" name="start_iso" value={localDateTimeToIso(inviteDate, inviteTime)} />
                     <div class="space-y-4">
                         <div>
-	                            <label for="invite-collaborator" class="block text-xs font-bold text-resin-charcoal mb-2">
-	                                Invite Friend
+	                            <label for="invite-collaborator" class="block text-xs font-medium text-resin-charcoal mb-2">
+	                                Friend
 	                            </label>
 	                            <select
                                     id="invite-collaborator"
 	                                name="collaboratorId"
                                 bind:value={inviteCollaboratorId}
                                 required
-                                class="w-full bg-white/70 border border-resin-amber/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-all"
+                                class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                             >
-                                <option value="">Select a friend...</option>
+                                <option value="">Select a friend</option>
                                 {#each friends as friend}
                                     <option value={friend.id}>{friend.displayName}</option>
                                 {/each}
@@ -931,23 +920,23 @@
                         </div>
 
                         <div>
-	                            <label for="invite-title" class="block text-xs font-bold text-resin-charcoal mb-2">
-	                                Focus Title
+	                            <label for="invite-title" class="block text-xs font-medium text-resin-charcoal mb-2">
+	                                Title
 	                            </label>
 	                            <input
                                     id="invite-title"
 	                                type="text"
                                 name="title"
                                 bind:value={inviteTitle}
-                                placeholder="e.g., Deep Work Session"
+                                placeholder="Deep work"
                                 required
-                                class="w-full bg-white/70 border border-resin-amber/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal placeholder:text-resin-earth/40 focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-all"
+                                class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal placeholder:text-resin-muted focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                             />
                         </div>
 
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-	                                <label for="invite-date" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                                <label for="invite-date" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                    Date
 	                                </label>
 	                                <input
@@ -956,12 +945,12 @@
                                     name="date"
                                     bind:value={inviteDate}
                                     required
-                                    class="w-full bg-white/70 border border-resin-amber/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-all"
+                                    class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                                 />
                             </div>
 
                             <div>
-	                                <label for="invite-time" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                                <label for="invite-time" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                    Time
 	                                </label>
 	                                <input
@@ -970,13 +959,13 @@
                                     name="time"
                                     bind:value={inviteTime}
                                     required
-                                    class="w-full bg-white/70 border border-resin-amber/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-all"
+                                    class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                                 />
                             </div>
                         </div>
 
                         <div>
-	                            <label for="invite-duration" class="block text-xs font-bold text-resin-charcoal mb-3">
+	                            <label for="invite-duration" class="block text-xs font-medium text-resin-charcoal mb-3">
 	                                Duration: {inviteDuration} minutes
 	                            </label>
 	                            <input
@@ -989,7 +978,7 @@
                                 step="15"
                                 class="w-full"
                             />
-                            <div class="flex justify-between text-xs text-resin-earth/60 mt-2">
+                            <div class="flex justify-between text-xs text-resin-muted mt-2">
                                 <span>15 min</span>
                                 <span>8 hours</span>
                             </div>
@@ -999,14 +988,14 @@
                             <button
                                 type="submit"
                                 disabled={!inviteCollaboratorId || !inviteTitle.trim()}
-                                class="flex-1 py-2 bg-resin-amber text-resin-charcoal rounded-lg text-xs font-bold hover:bg-resin-amber/90 transition-all disabled:opacity-50"
+                                class="flex-1 py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors disabled:opacity-50"
                             >
-                                Send Invite
+                                Send invite
                             </button>
                             <button
                                 type="button"
                                 onclick={() => showInviteForm = false}
-                                class="flex-1 py-2 bg-resin-earth/10 text-resin-earth rounded-lg text-xs font-bold hover:bg-resin-earth/20 transition-all"
+                                class="flex-1 py-2 bg-resin-raised text-resin-secondary rounded-lg text-xs font-medium hover:bg-[#E6DED1] transition-colors"
                             >
                                 Cancel
                             </button>
@@ -1018,14 +1007,14 @@
             {#if sharedSessions.length > 0}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {#each sharedSessions as session (session.id)}
-                        <div class="glass-card rounded-lg p-6 border border-resin-amber/20" transition:slide>
+                        <div class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-6" transition:slide>
                             <div class="flex items-start justify-between mb-3">
                                 <div>
-                                    <h3 class="font-bold text-resin-charcoal flex items-center gap-2">
-                                        <Users class="w-4 h-4 text-resin-amber" />
+                                    <h3 class="font-medium text-resin-charcoal flex items-center gap-2">
+                                        <Users size={16} strokeWidth={1.5} class="text-resin-muted" />
                                         {session.title}
                                     </h3>
-                                    <p class="text-xs text-resin-earth/60 mt-1">
+                                    <p class="text-xs text-resin-muted mt-1">
                                         {formatDateTime(session.start_time)} • {Math.round((new Date(session.end_time).getTime() - new Date(session.start_time).getTime()) / 60000)} min
                                     </p>
                                 </div>
@@ -1035,50 +1024,50 @@
                                 <div class="flex gap-2 mb-3">
                                     <form method="POST" action="?/acceptSharedFocus" use:enhance class="flex-1">
                                         <input type="hidden" name="sharedSessionId" value={session.id} />
-                                        <button type="submit" class="w-full py-2 bg-resin-amber text-resin-charcoal rounded-lg text-xs font-bold hover:bg-resin-amber/90 transition-all">
+                                        <button type="submit" class="w-full py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors">
                                             Accept
                                         </button>
                                     </form>
                                     <form method="POST" action="?/declineSharedFocus" use:enhance class="flex-1">
                                         <input type="hidden" name="sharedSessionId" value={session.id} />
-                                        <button type="submit" class="w-full py-2 bg-resin-earth/10 text-resin-earth rounded-lg text-xs font-bold hover:bg-resin-earth/20 transition-all">
+                                        <button type="submit" class="w-full py-2 bg-resin-raised text-resin-secondary rounded-lg text-xs font-medium hover:bg-[#E6DED1] transition-colors">
                                             Decline
                                         </button>
                                     </form>
                                 </div>
                             {:else if session.status === 'pending'}
-                                <p class="text-xs text-resin-earth/60 mb-3 italic">Awaiting response...</p>
+                                <p class="text-xs text-resin-muted mb-3">Waiting for a response</p>
                             {/if}
 
                             {#if session.status === 'scheduled'}
                                 <div class="flex gap-2 mb-3">
                                     <form method="POST" action="?/completeSharedFocus" use:enhance class="flex-1">
                                         <input type="hidden" name="sharedSessionId" value={session.id} />
-                                        <button type="submit" class="w-full py-2 bg-resin-amber text-resin-charcoal rounded-lg text-xs font-bold hover:bg-resin-amber/90 transition-all">
-                                            Mark Complete
+                                        <button type="submit" class="w-full py-2 bg-resin-forest text-white rounded-lg text-xs font-medium hover:bg-resin-charcoal transition-colors">
+                                            Mark complete
                                         </button>
                                     </form>
                                     <form method="POST" action="?/cancelSharedFocus" use:enhance class="flex-1">
                                         <input type="hidden" name="sharedSessionId" value={session.id} />
-                                        <button type="submit" class="w-full py-2 bg-red-500/10 text-red-600 rounded-lg text-xs font-bold hover:bg-red-500/20 transition-all">
+                                        <button type="submit" class="w-full py-2 bg-resin-error/8 text-resin-error rounded-lg text-xs font-medium hover:bg-resin-error/12 transition-colors">
                                             Cancel
                                         </button>
                                     </form>
                                 </div>
                             {:else if session.status === 'completed'}
-                                <div class="p-3 rounded-lg bg-resin-amber/10 border border-resin-amber/30">
-                                    <p class="text-xs font-bold text-resin-amber">✓ Completed! Both earned +5 stones</p>
+                                <div class="rounded-lg border border-resin-charcoal/8 bg-resin-raised p-3">
+                                    <p class="text-xs font-medium text-resin-forest">Completed. You each earned 5 stones</p>
                                 </div>
                             {:else if session.status === 'canceled'}
                                 <div class="p-3 rounded-lg bg-resin-earth/5 border border-resin-earth/20">
-                                    <p class="text-xs text-resin-earth/60">Session canceled</p>
+                                    <p class="text-xs text-resin-muted">Session canceled</p>
                                 </div>
                             {/if}
                         </div>
                     {/each}
                 </div>
             {:else if !showInviteForm}
-                <p class="text-resin-earth/60 text-sm">No shared sessions yet. Invite a friend to focus together!</p>
+                <p class="text-resin-muted text-sm">No shared sessions yet. Invite a friend to focus together.</p>
             {/if}
         {/if}
     </section>
@@ -1086,15 +1075,16 @@
     <!-- Automations -->
     <section>
         <div class="flex items-center justify-between mb-6">
-            <h2 class="text-2xl font-bold text-resin-charcoal flex items-center gap-3">
-                <Clock class="w-6 h-6 text-resin-lavender" />
-                Automations & Recurring
+            <h2 class="text-xl font-medium text-resin-charcoal flex items-center gap-2">
+                <Clock size={18} strokeWidth={1.5} class="text-resin-muted" />
+                Automations and routines
             </h2>
             <button
                 onclick={() => showAutomationForm = !showAutomationForm}
-                class="px-4 py-2 bg-resin-lavender text-white rounded-lg text-xs font-bold hover:bg-resin-lavender/80 transition-all"
+                class="px-4 py-2 bg-resin-charcoal text-white rounded-lg text-xs font-medium hover:bg-resin-forest transition-colors"
             >
-                + Create
+                <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                Create
             </button>
         </div>
 
@@ -1103,37 +1093,37 @@
                 method="POST"
                 action="?/createAutomation"
                 use:enhance
-                class="glass-card rounded-lg p-6 mb-6 border border-resin-lavender/20 bg-resin-lavender/5"
+                class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-6 mb-6"
                 transition:slide
             >
                 <div class="space-y-4">
                     <div>
-	                        <label for="automation-title" class="block text-xs font-bold text-resin-charcoal mb-2">
-	                            Automation Name
+	                        <label for="automation-title" class="block text-xs font-medium text-resin-charcoal mb-2">
+	                            Name
 	                        </label>
 	                        <input
                                 id="automation-title"
 	                            type="text"
                             name="title"
                             bind:value={automationTitle}
-                            placeholder="e.g., Morning Focus Block"
+                            placeholder="Morning focus block"
                             required
-                            class="w-full bg-white/70 border border-resin-lavender/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal placeholder:text-resin-earth/40 focus:outline-none focus:ring-2 focus:ring-resin-lavender/30 transition-all"
+                            class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal placeholder:text-resin-muted focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                         />
                     </div>
 
                     <div>
-	                        <div class="block text-xs font-bold text-resin-charcoal mb-3">
-	                            Repeats On
+	                        <div class="block text-xs font-medium text-resin-charcoal mb-3">
+	                            Repeats on
 	                        </div>
                         <div class="flex flex-wrap gap-2">
                             {#each daysOfWeek as day}
                                 <button
                                     type="button"
                                     onclick={() => toggleDayOfWeek(day)}
-                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all {automationDaysOfWeek.includes(day)
-                                        ? 'bg-resin-lavender text-white'
-                                        : 'bg-resin-earth/10 text-resin-earth hover:bg-resin-earth/20'}"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {automationDaysOfWeek.includes(day)
+                                        ? 'bg-resin-charcoal text-white'
+                                        : 'bg-resin-raised text-resin-secondary hover:bg-[#E6DED1]'}"
                                 >
                                     {day.slice(0, 3)}
                                 </button>
@@ -1143,7 +1133,7 @@
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-	                            <label for="automation-time" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                            <label for="automation-time" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                Time
 	                            </label>
 	                            <input
@@ -1152,12 +1142,12 @@
                                 name="time"
                                 bind:value={automationTime}
                                 required
-                                class="w-full bg-white/70 border border-resin-lavender/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-lavender/30 transition-all"
+                                class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                             />
                         </div>
 
                         <div>
-	                            <label for="automation-duration" class="block text-xs font-bold text-resin-charcoal mb-2">
+	                            <label for="automation-duration" class="block text-xs font-medium text-resin-charcoal mb-2">
 	                                Duration (min)
 	                            </label>
 	                            <input
@@ -1168,7 +1158,7 @@
                                 min="15"
                                 max="480"
                                 required
-                                class="w-full bg-white/70 border border-resin-lavender/10 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-lavender/30 transition-all"
+                                class="w-full bg-resin-paper border border-resin-charcoal/8 rounded-lg px-4 py-3 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-resin-amber/30 transition-colors"
                             />
                         </div>
                     </div>
@@ -1180,14 +1170,14 @@
                         <button
                             type="submit"
                             disabled={!automationTitle.trim() || automationDaysOfWeek.length === 0}
-                            class="flex-1 py-2 bg-resin-lavender text-white rounded-lg text-xs font-bold hover:bg-resin-lavender/80 transition-all disabled:opacity-50"
+                            class="flex-1 py-2 bg-resin-charcoal text-white rounded-lg text-xs font-medium hover:bg-resin-forest transition-colors disabled:opacity-50"
                         >
-                            Create Automation
+                            Create automation
                         </button>
                         <button
                             type="button"
                             onclick={() => showAutomationForm = false}
-                            class="flex-1 py-2 bg-resin-earth/10 text-resin-earth rounded-lg text-xs font-bold hover:bg-resin-earth/20 transition-all"
+                            class="flex-1 py-2 bg-resin-raised text-resin-secondary rounded-lg text-xs font-medium hover:bg-[#E6DED1] transition-colors"
                         >
                             Cancel
                         </button>
@@ -1199,9 +1189,9 @@
         {#if data.automations && data.automations.length > 0}
             <div class="space-y-3">
                 {#each data.automations as automation (automation.id)}
-                    <div class="glass-card rounded-lg p-6 border border-resin-lavender/20" transition:slide>
+                    <div class="bg-resin-paper border border-resin-charcoal/8 rounded-xl p-6" transition:slide>
                         <div class="flex items-start justify-between mb-2">
-                            <h3 class="font-bold text-resin-charcoal">{automation.title}</h3>
+                            <h3 class="font-medium text-resin-charcoal">{automation.title}</h3>
                             <form
                                 method="POST"
                                 action="?/deleteAutomation"
@@ -1215,20 +1205,20 @@
                                     type="submit"
                                     aria-label={`Remove ${automation.title} routine`}
                                     title="Remove routine"
-                                    class="text-resin-earth/60 hover:text-red-500 transition-colors"
+                                    class="text-resin-muted hover:text-resin-error transition-colors"
                                 >
-                                    <Trash2 class="w-4 h-4" />
+                                    <Trash2 size={16} strokeWidth={1.5} />
                                 </button>
                             </form>
                         </div>
-                        <p class="text-xs text-resin-earth/60">
+                        <p class="text-xs text-resin-muted">
                             {automation.days_of_week.split(',').join(', ')} at {automation.time} • {automation.duration_minutes} min
                         </p>
                     </div>
                 {/each}
             </div>
         {:else if !showAutomationForm}
-            <p class="text-resin-earth/60 text-sm">No automations yet. Create one to block distractions on a schedule.</p>
+            <p class="text-sm text-resin-muted">No automations yet. Create one to block distractions on a schedule.</p>
         {/if}
     </section>
 </main>

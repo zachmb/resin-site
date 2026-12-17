@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { fade, scale, fly } from 'svelte/transition';
+    import { fade, fly } from 'svelte/transition';
+    import { cubicOut } from 'svelte/easing';
 
     interface Props {
         totalStones: number;
@@ -11,119 +12,61 @@
     }
 
     let { totalStones = 3, bonusStones = 0, forestHealthGain = 3, celebrationLevel = 'standard', message = '', visible = false }: Props = $props();
-
-    // Generate particles for celebration effect
-    function generateParticles(count: number) {
-        return Array.from({ length: count }).map(() => ({
-            id: Math.random(),
-            delay: Math.random() * 200,
-            duration: 1000 + Math.random() * 500,
-            x: Math.random() * 100 - 50,
-            y: Math.random() * -50 - 20
-        }));
-    }
-
-    const particles = $derived(visible ? generateParticles(celebrationLevel === 'rare' ? 30 : celebrationLevel === 'bonus' ? 20 : 10) : []);
 </script>
 
 {#if visible}
-    <div class="fixed inset-0 pointer-events-none flex items-center justify-center" style="z-index: var(--z-ceremony, 200);" in:fade={{ duration: 200 }} out:fade={{ duration: 300 }}>
-        <!-- Confetti/particle background -->
-        {#each particles as particle}
-            <div
-                class="absolute text-2xl font-bold opacity-80"
-                style="--x: {particle.x}px; --y: {particle.y}px; --delay: {particle.delay}ms; --duration: {particle.duration}ms"
-                transition:fly={{ x: particle.x, y: particle.y, duration: particle.duration, delay: particle.delay }}
-            >
-                {#if celebrationLevel === 'rare'}
-                    ✨
-                {:else if celebrationLevel === 'bonus'}
-                    ⭐
-                {:else}
-                    💎
-                {/if}
-            </div>
-        {/each}
-
-        <!-- Main celebration card -->
+    <div class="fixed inset-0 pointer-events-none flex items-center justify-center" style="z-index: var(--z-ceremony, 200);" in:fade={{ duration: 200 }} out:fade={{ duration: 200 }}>
         <div
-            class="relative max-w-md w-full mx-4 rounded-lg p-8 text-center"
-            class:celebration-standard={celebrationLevel === 'standard'}
-            class:celebration-bonus={celebrationLevel === 'bonus'}
-            class:celebration-rare={celebrationLevel === 'rare'}
-            in:scale={{ duration: 300, start: 0.8 }}
-            out:scale={{ duration: 200, start: 0.9 }}
+            class="relative max-w-sm w-full mx-4 rounded-[20px] border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] p-8 text-center shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+            in:fly={{ y: 8, duration: 400, easing: cubicOut }}
+            out:fade={{ duration: 160 }}
         >
-	            <!-- Glow effect -->
-	            <div class="absolute inset-0 rounded-lg -z-10"></div>
+            <!-- Earned stone -->
+            <div class="stone mx-auto mb-6" class:stone-rare={celebrationLevel === 'rare'} aria-hidden="true"></div>
 
-            <!-- Content -->
-            <div class="space-y-4">
-                <div class="text-4xl font-bold">
-                    {#if celebrationLevel === 'rare'}
-                        🎉
-                    {:else if celebrationLevel === 'bonus'}
-                        ✨
-                    {:else}
-                        ✓
-                    {/if}
+            <p class="text-2xl font-serif font-normal text-resin-charcoal">
+                {message}
+            </p>
+
+            <!-- Reward breakdown -->
+            <dl class="mt-6 pt-4 border-t border-[rgba(37,35,31,0.08)] space-y-2 text-sm text-left">
+                <div class="flex items-baseline justify-between">
+                    <dt class="text-[#5E554A]">Stones earned</dt>
+                    <dd class="font-medium text-resin-charcoal tabular-nums">{totalStones}</dd>
                 </div>
-
-                <p class="text-xl font-serif font-bold text-resin-charcoal">
-                    {message}
-                </p>
-
-                <!-- Reward breakdown -->
-                <div class="space-y-2 pt-4 border-t border-resin-forest/10">
-                    <div class="flex items-center justify-center gap-2">
-                        <span class="text-2xl">💎</span>
-                        <span class="text-sm font-semibold text-resin-charcoal">{totalStones} stones earned</span>
+                {#if bonusStones > 0}
+                    <div class="flex items-baseline justify-between">
+                        <dt class="text-[#5E554A]">Bonus stones</dt>
+                        <dd class="font-medium text-[#9A5F2B] tabular-nums">+{bonusStones}</dd>
                     </div>
-                    {#if bonusStones > 0}
-                        <div class="flex items-center justify-center gap-2 text-resin-amber">
-                            <span class="text-lg">⭐</span>
-                            <span class="text-sm font-semibold">+{bonusStones} bonus stones!</span>
-                        </div>
-                    {/if}
-                    <div class="flex items-center justify-center gap-2 text-resin-forest">
-                        <span class="text-lg">🌳</span>
-                        <span class="text-sm font-semibold">Forest grew by {forestHealthGain}%</span>
-                    </div>
+                {/if}
+                <div class="flex items-baseline justify-between">
+                    <dt class="text-[#5E554A]">Forest growth</dt>
+                    <dd class="font-medium text-resin-forest tabular-nums">+{forestHealthGain}%</dd>
                 </div>
-            </div>
+            </dl>
         </div>
     </div>
-
-    <style>
-        .celebration-standard {
-            background: linear-gradient(135deg, rgba(43, 70, 52, 0.1), rgba(217, 119, 6, 0.05));
-            border: 2px solid rgba(43, 70, 52, 0.2);
-            box-shadow: 0 8px 32px rgba(43, 70, 52, 0.1);
-        }
-
-        .celebration-bonus {
-            background: linear-gradient(135deg, rgba(217, 119, 6, 0.15), rgba(34, 197, 94, 0.1));
-            border: 2px solid rgba(217, 119, 6, 0.4);
-            box-shadow: 0 0 40px rgba(217, 119, 6, 0.3), inset 0 0 20px rgba(217, 119, 6, 0.1);
-        }
-
-        .celebration-rare {
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(34, 197, 94, 0.15));
-            border: 2px solid rgba(168, 85, 247, 0.5);
-            box-shadow: 0 0 60px rgba(168, 85, 247, 0.4), inset 0 0 30px rgba(168, 85, 247, 0.15);
-            animation: rare-pulse 0.6s ease-out;
-        }
-
-        @keyframes rare-pulse {
-            0% {
-                box-shadow: 0 0 60px rgba(168, 85, 247, 0.4), inset 0 0 30px rgba(168, 85, 247, 0.15);
-            }
-            50% {
-                box-shadow: 0 0 80px rgba(168, 85, 247, 0.6), inset 0 0 40px rgba(168, 85, 247, 0.25);
-            }
-            100% {
-                box-shadow: 0 0 60px rgba(168, 85, 247, 0.4), inset 0 0 30px rgba(168, 85, 247, 0.15);
-            }
-        }
-    </style>
 {/if}
+
+<style>
+    /* The earned stone: a piece of polished amber with depth and a soft neutral shadow */
+    .stone {
+        width: 72px;
+        height: 64px;
+        border-radius: 46% 54% 48% 52% / 56% 50% 50% 44%;
+        background:
+            radial-gradient(ellipse 38% 28% at 34% 28%, rgba(255, 244, 222, 0.75), rgba(255, 244, 222, 0) 70%),
+            radial-gradient(ellipse 70% 60% at 60% 70%, #8E5222, rgba(142, 82, 34, 0) 75%),
+            radial-gradient(circle at 45% 45%, #E3A25E, #C98042 55%, #A0622C 100%);
+        box-shadow:
+            inset 0 -6px 10px rgba(90, 50, 18, 0.35),
+            inset 0 2px 3px rgba(255, 240, 214, 0.5),
+            0 8px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .stone-rare {
+        width: 84px;
+        height: 74px;
+    }
+</style>

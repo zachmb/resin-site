@@ -10,6 +10,10 @@
     import CalendarVisualizer from '$lib/components/ui/CalendarVisualizer.svelte';
     import AmberCalendar from './AmberCalendar.svelte';
     import { setCache, invalidateCache, clearCache } from '$lib/utils/cache';
+    import { FileText, Calendar as CalendarIcon, ListChecks, CalendarCheck, Leaf, Shield, Flame, Lock, Camera, Lightbulb, Check, X, Pencil, Star, Coffee, Trash2, ChevronRight } from 'lucide-svelte';
+
+    const stepIcons = { note: FileText, calendar: CalendarIcon, plan: ListChecks, event: CalendarCheck } as const;
+    const intensityIcons = { leaf: Leaf, shield: Shield, flame: Flame, lock: Lock } as const;
 
     let {
         profile,
@@ -45,10 +49,10 @@
     let pollingInterval: ReturnType<typeof setInterval> | null = null;
 
     const SCHEDULING_STEPS = [
-        { label: 'Analyzing your note...', icon: '📖' },
-        { label: 'Checking your calendar...', icon: '📅' },
-        { label: 'Building your plan...', icon: '🧠' },
-        { label: 'Creating calendar event...', icon: '✅' },
+        { label: 'Reading your note…', icon: 'note' },
+        { label: 'Checking your calendar…', icon: 'calendar' },
+        { label: 'Building your plan…', icon: 'plan' },
+        { label: 'Creating the calendar event…', icon: 'event' },
     ];
 
     // Pre-select session from URL query parameter or auto-select first
@@ -145,7 +149,7 @@
     let editingTaskOffset = $state(0);
 
     const intensityLabels = ['Relaxed', 'Focused', 'Strict', 'Max'];
-    const intensityColors = ['#2B4634', '#D97706', '#EA580C', '#DC2626'];
+    const intensityColors = ['#365744', '#C98042', '#9A5F2B', '#B4473C'];
 
     function getActionError(result: { data?: unknown }, fallback: string) {
         const data = result.data as Record<string, unknown> | null | undefined;
@@ -160,12 +164,13 @@
     );
 
     const intensityConfigs = [
-        { label: 'Gentle', color: '#2B4634', icon: '🌿', status: 'No blocking or photo proof', blocking: false, photo: false },
-        { label: 'Moderate', color: '#D97706', icon: '⚡', status: 'Screen time blocking enabled', blocking: true, photo: false },
-        { label: 'Firm', color: '#EA580C', icon: '🔥', status: 'Blocking + photo proof for physical tasks', blocking: true, photo: false },
-        { label: 'Maximum', color: '#92400E', icon: '🔒', status: 'All tasks: blocking + photo proof required', blocking: true, photo: true }
+        { label: 'Gentle', color: '#365744', icon: 'leaf', status: 'No blocking or photo proof', blocking: false, photo: false },
+        { label: 'Moderate', color: '#C98042', icon: 'shield', status: 'Screen time blocking on', blocking: true, photo: false },
+        { label: 'Firm', color: '#9A5F2B', icon: 'flame', status: 'Blocking + photo proof for physical tasks', blocking: true, photo: false },
+        { label: 'Maximum', color: '#B4473C', icon: 'lock', status: 'All tasks: blocking + photo proof required', blocking: true, photo: true }
     ];
     const ic = $derived(intensityConfigs[intensityTier]);
+    const IntensityIcon = $derived(intensityIcons[ic.icon as keyof typeof intensityIcons]);
 
     const formatOffset = (mins: number) => {
         if (mins === 0) return 'No shift';
@@ -233,7 +238,7 @@
         switch (status) {
             case 'scheduled': return 'bg-resin-amber';
             case 'completed': return 'bg-resin-forest';
-            case 'canceled': return 'bg-red-300/60';
+            case 'canceled': return 'bg-resin-error/40';
             default: return 'bg-resin-earth/30';
         }
     };
@@ -263,8 +268,8 @@
         if (selectedSessionId?.startsWith('temp_')) {
             return {
                 id: selectedSessionId,
-                title: 'New Plan',
-                raw_text: 'Creating your plan...',
+                title: 'New plan',
+                raw_text: 'Creating your plan…',
                 status: 'processing',
                 amber_tasks: [],
                 created_at: new Date().toISOString(),
@@ -415,22 +420,22 @@
     <!-- Header -->
     <div class="flex items-center justify-between mb-3">
         <div>
-            <h1 class="text-3xl font-serif font-bold text-resin-charcoal">
-                Amber Sessions
+            <h1 class="text-4xl font-serif font-normal text-resin-charcoal">
+                Amber sessions
             </h1>
-            <p class="text-resin-earth/70 mt-1">{formatDate(today)}</p>
+            <p class="text-resin-muted mt-1">{formatDate(today)}</p>
         </div>
 
-        <div class="flex bg-resin-earth/5 p-1 rounded-xl border border-resin-forest/5">
+        <div class="flex rounded-xl border border-resin-charcoal/8 bg-resin-raised p-1">
             <button
                 onclick={() => viewMode = 'list'}
-                class="px-4 py-2 text-xs font-bold rounded-lg transition-all {viewMode === 'list' ? 'bg-white shadow-premium text-resin-forest' : 'text-resin-earth/50 hover:text-resin-earth'}"
+                class="px-4 py-2 text-xs font-medium rounded-lg transition-colors {viewMode === 'list' ? 'bg-resin-paper shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-resin-charcoal' : 'text-resin-muted hover:text-resin-charcoal'}"
             >
-                List View
+                List
             </button>
             <button
                 onclick={() => viewMode = 'calendar'}
-                class="px-4 py-2 text-xs font-bold rounded-lg transition-all {viewMode === 'calendar' ? 'bg-white shadow-premium text-resin-forest' : 'text-resin-earth/50 hover:text-resin-earth'}"
+                class="px-4 py-2 text-xs font-medium rounded-lg transition-colors {viewMode === 'calendar' ? 'bg-resin-paper shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-resin-charcoal' : 'text-resin-muted hover:text-resin-charcoal'}"
             >
                 Calendar
             </button>
@@ -443,24 +448,24 @@
             <div class="flex gap-4 h-full relative overflow-hidden" in:fade={{ duration: 200 }}>
         <!-- Left Panel: Session Browser -->
         <div
-            class="flex-shrink-0 w-full sm:w-80 flex flex-col bg-white/60 backdrop-blur-md rounded-lg shadow-premium border border-resin-forest/5 overflow-hidden"
+            class="flex-shrink-0 w-full sm:w-80 flex flex-col bg-resin-paper rounded-2xl border border-resin-charcoal/8 overflow-hidden"
         >
             <!-- Browser Header -->
-            <div class="p-4 border-b border-resin-forest/5 bg-white/40">
-                <h2 class="text-sm font-bold text-resin-charcoal">
+            <div class="p-4 border-b border-resin-charcoal/8 bg-resin-paper">
+                <h2 class="text-sm font-medium text-resin-charcoal">
                     Sessions
-                    <span class="text-xs font-normal text-resin-earth/60">({filteredSessions.length})</span>
+                    <span class="text-xs font-normal tabular-nums text-resin-muted">{filteredSessions.length}</span>
                 </h2>
             </div>
 
             <!-- Filter Tabs -->
-            <div class="px-3 py-3 border-b border-resin-forest/5 flex gap-1 overflow-x-auto scroll-smooth">
+            <div class="px-3 py-3 border-b border-resin-charcoal/8 flex gap-1 overflow-x-auto scroll-smooth">
                 {#each (['all', 'scheduled', 'completed', 'canceled'] as const) as filter}
                     <button
                         onclick={() => activeFilter = filter}
-                        class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all {activeFilter === filter
-                            ? 'bg-resin-forest text-white'
-                            : 'text-resin-earth/60 hover:bg-black/5'}"
+                        class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors {activeFilter === filter
+                            ? 'bg-resin-charcoal text-white'
+                            : 'text-resin-secondary hover:bg-resin-raised'}"
                     >
                         {filter === 'all' ? 'All' : filter.charAt(0).toUpperCase() + filter.slice(1)}
                     </button>
@@ -473,42 +478,39 @@
                     {#each filteredSessions as session (session.id)}
                         <button
                             onclick={() => selectedSessionId = session.id}
-                            class="w-full text-left p-3 rounded-lg transition-all border {selectedSessionId === session.id
+                            class="w-full text-left p-3 rounded-lg transition-colors border {selectedSessionId === session.id
                                 ? session.sessionType === 'focus'
-                                    ? 'bg-resin-amber/5 border-resin-amber/20 relative before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-6 before:bg-resin-amber before:rounded-r-md'
-                                    : 'bg-resin-forest/5 border-resin-forest/10 relative before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-6 before:bg-resin-forest before:rounded-r-md'
-                                : session.sessionType === 'focus'
-                                    ? 'border-transparent hover:bg-resin-amber/5'
-                                    : 'border-transparent hover:bg-black/5'}"
+                                    ? 'bg-resin-raised border-resin-charcoal/8'
+                                    : 'bg-resin-raised border-resin-charcoal/8'
+                                : 'border-transparent hover:bg-resin-raised/60'}"
                         >
                             <div class="flex items-start gap-2 mb-1">
                                 <div class="flex-1 min-w-0">
                                     <div class="flex items-center gap-1.5 mb-0.5">
-                                        <h3 class="font-semibold text-sm text-resin-charcoal truncate">
-                                            {session.title || session.display_title || 'Focus Session'}
+                                        <h3 class="font-medium text-sm text-resin-charcoal truncate">
+                                            {session.title || session.display_title || 'Focus session'}
                                         </h3>
                                         {#if session.sessionType === 'focus'}
-                                            <span class="flex-shrink-0 text-[9px] font-bold text-resin-amber px-1 py-0 rounded bg-resin-amber/15 border border-resin-amber/30 uppercase tracking-wider">
-                                                🔥 Focus
+                                            <span class="flex-shrink-0 rounded px-1.5 py-0.5 text-xs text-resin-amber-ink bg-resin-amber/10">
+                                                Focus
                                             </span>
                                         {/if}
                                     </div>
                                 </div>
-                                <div class="flex-shrink-0 text-[9px] font-bold text-white px-1.5 py-0.5 rounded {schedulingSessionIds.has(session.id) ? 'bg-resin-amber/60' : getStatusColor(session.status)}">
-                                    {schedulingSessionIds.has(session.id) ? 'Working...' : getStatusLabel(session.status)}
+                                <div class="flex flex-shrink-0 items-center gap-1.5 text-xs text-resin-secondary">
+                                    <span class="h-1.5 w-1.5 rounded-full {schedulingSessionIds.has(session.id) ? 'bg-resin-amber animate-pulse' : getStatusColor(session.status)}" aria-hidden="true"></span>
+                                    {schedulingSessionIds.has(session.id) ? 'Working…' : getStatusLabel(session.status)}
                                 </div>
                             </div>
-                            <span class="text-xs font-semibold text-resin-earth/60">
+                            <span class="text-xs text-resin-muted">
                                 {formatRelativeTime(session.updated_at || session.created_at)}
                             </span>
                         </button>
                     {/each}
                 {:else}
-                    <div class="flex items-center justify-center h-full text-center p-6 text-resin-earth/50">
+                    <div class="flex items-center justify-center h-full text-center p-6 text-resin-muted">
                         <div>
-                            <svg class="w-8 h-8 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
+                            <FileText size={18} strokeWidth={1.5} class="mx-auto mb-2" />
                             <p class="text-xs">No sessions</p>
                         </div>
                     </div>
@@ -518,33 +520,34 @@
 
         <!-- Right Panel: Session Detail -->
         <div
-            class="flex-1 hidden sm:flex flex-col bg-white/60 backdrop-blur-md rounded-lg shadow-premium border border-resin-forest/5 overflow-hidden"
+            class="flex-1 hidden sm:flex flex-col bg-resin-paper rounded-2xl border border-resin-charcoal/8 overflow-hidden"
         >
             {#if selectedSession}
                 <!-- Detail Header -->
-                <div class="flex-shrink-0 px-6 py-6 border-b {selectedSession.sessionType === 'focus' ? 'border-resin-amber/10 bg-resin-amber/5' : 'border-resin-forest/5 bg-white/40'} space-y-3">
+                <div class="flex-shrink-0 px-6 py-6 border-b border-resin-charcoal/8 space-y-3">
                     <div class="flex items-start justify-between gap-4">
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-2 mb-1">
-                                <h2 class="text-2xl font-serif font-bold text-resin-charcoal truncate">
-                                    {selectedSession.title || selectedSession.display_title || 'Focus Session'}
+                                <h2 class="text-2xl font-serif font-normal text-resin-charcoal truncate">
+                                    {selectedSession.title || selectedSession.display_title || 'Focus session'}
                                 </h2>
                                 {#if selectedSession.sessionType === 'focus'}
-                                    <span class="flex-shrink-0 text-[10px] font-bold text-resin-amber px-1.5 py-0.5 rounded bg-resin-amber/20 border border-resin-amber/30 uppercase tracking-wider">
-                                        🔥 Focus Block
+                                    <span class="flex-shrink-0 rounded px-1.5 py-0.5 text-xs text-resin-amber-ink bg-resin-amber/10">
+                                        Focus block
                                     </span>
                                 {/if}
                             </div>
-                            <p class="text-sm text-resin-earth/60 mt-1">
+                            <p class="text-sm text-resin-muted mt-1">
                                 {new Date(selectedSession.amber_tasks?.[0]?.start_time || selectedSession.created_at).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
                             </p>
                             {#if executionStats && selectedSession.sessionType !== 'focus'}
-                                <p class="text-xs text-resin-earth/50 italic mt-2">
-                                    💡 {executionStats.label}
+                                <p class="text-xs text-resin-muted mt-2 flex items-center gap-2">
+                                    <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" />{executionStats.label}
                                 </p>
                             {/if}
                         </div>
-                        <div class="flex-shrink-0 inline-block px-3 py-1.5 rounded-lg {selectedSession.sessionType === 'focus' ? 'bg-resin-amber/20 text-resin-amber' : 'bg-resin-forest/10 text-resin-forest'} text-[10px] font-bold uppercase tracking-widest">
+                        <div class="flex flex-shrink-0 items-center gap-1.5 text-xs text-resin-secondary">
+                            <span class="h-1.5 w-1.5 rounded-full {getStatusColor(selectedSession.status)}" aria-hidden="true"></span>
                             {getStatusLabel(selectedSession.status)}
                         </div>
                     </div>
@@ -564,14 +567,15 @@
                             </div>
                             <div>
                                 {#each SCHEDULING_STEPS.slice(0, schedulingStep + 1) as step, idx}
-                                    <p class="text-sm {idx === schedulingStep ? 'font-semibold text-resin-charcoal' : 'text-resin-earth/60'} flex items-center justify-center gap-2 mb-1">
-                                        <span>{step.icon}</span>
+                                    {@const StepIcon = stepIcons[step.icon as keyof typeof stepIcons]}
+                                    <p class="text-sm {idx === schedulingStep ? 'font-medium text-resin-charcoal' : 'text-resin-muted'} flex items-center justify-center gap-2 mb-1">
+                                        <StepIcon size={16} strokeWidth={1.5} aria-hidden="true" />
                                         <span>{step.label}</span>
                                     </p>
                                 {/each}
                             </div>
-                            <p class="text-xs text-resin-earth/50 max-w-xs">
-                                DeepSeek is analyzing your note and creating your schedule. This may take a moment...
+                            <p class="text-xs text-resin-muted max-w-xs">
+                                Resin is reading your note and building a schedule. This can take a moment.
                             </p>
                         </div>
                     </div>
@@ -579,12 +583,12 @@
                     <!-- Daily Focus Window -->
                     {#if profile?.availability_start && profile?.availability_end}
                         <section
-                            class="flex-shrink-0 px-6 py-4 border-b border-resin-forest/5 bg-white/30"
+                            class="flex-shrink-0 px-6 py-4 border-b border-resin-charcoal/8 bg-resin-paper"
                         >
                             <div class="flex items-center gap-4">
                                 <div class="text-xs">
-                                    <div class="text-resin-earth/40 font-semibold mb-1">Focus Window</div>
-                                    <div class="font-semibold text-resin-charcoal">
+                                    <div class="text-resin-muted mb-1">Focus window</div>
+                                    <div class="font-medium tabular-nums text-resin-charcoal">
                                         {formatTime(profile.availability_start)} – {formatTime(profile.availability_end)}
                                     </div>
                                 </div>
@@ -596,30 +600,30 @@
                     <div class="overflow-y-auto flex-1 p-6 space-y-6 custom-scrollbar">
                     <!-- Brain Dump -->
                     <section>
-                        <h3 class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3">
-                            Brain Dump
+                        <h3 class="text-xs font-medium text-resin-muted mb-3">
+                            Brain dump
                         </h3>
-                        <div class="bg-resin-earth/5 rounded-xl p-4 font-mono text-sm text-resin-charcoal/80 whitespace-pre-wrap leading-relaxed border border-resin-earth/10 max-h-48 overflow-y-auto">
+                        <div class="bg-resin-raised/60 rounded-xl p-4 font-mono text-sm text-resin-secondary whitespace-pre-wrap leading-relaxed border border-resin-charcoal/8 max-h-48 overflow-y-auto">
                             {selectedSession.content || selectedSession.raw_text || 'No content'}
                         </div>
                     </section>
 
                     <!-- Completion Prompt Banner -->
                     {#if isSessionPastEnd}
-                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
-                            <p class="font-semibold text-amber-800">Session ended — did you complete it?</p>
+                        <div class="bg-resin-amber/8 border border-resin-amber/30 rounded-xl p-4 space-y-3">
+                            <p class="font-medium text-resin-charcoal">Session ended. Did you complete it?</p>
                             <div class="flex gap-2 flex-wrap">
                                 <form method="POST" action="?/complete" use:enhance>
                                     <input type="hidden" name="sessionId" value={selectedSession.id} />
-                                    <button class="px-4 py-2 bg-resin-forest text-white rounded-lg text-sm font-semibold hover:bg-resin-forest/90 transition">
-                                        ✓ Yes, Completed
+                                    <button class="px-4 py-2 bg-resin-forest text-white rounded-lg text-sm font-medium hover:bg-resin-charcoal transition-colors">
+                                        Yes, completed
                                     </button>
                                 </form>
                                 <button
                                     onclick={handleSessionMissed}
-                                    class="px-4 py-2 bg-red-100 text-red-700 rounded-lg text-sm font-semibold hover:bg-red-200 transition"
+                                    class="px-4 py-2 bg-resin-error/8 text-resin-error rounded-lg text-sm font-medium hover:bg-resin-error/12 transition-colors"
                                 >
-                                    ✗ Missed It
+                                    I missed it
                                 </button>
                                 <!-- Hidden form for decay animation completion -->
                                 <form
@@ -634,7 +638,7 @@
                                 <form method="POST" action="?/extendSession" use:enhance>
                                     <input type="hidden" name="sessionId" value={selectedSession.id} />
                                     <input type="hidden" name="extraMinutes" value="15" />
-                                    <button class="px-4 py-2 bg-amber-100 text-amber-700 rounded-lg text-sm font-semibold hover:bg-amber-200 transition">
+                                    <button class="px-4 py-2 bg-resin-paper border border-resin-charcoal/8 text-resin-charcoal rounded-lg text-sm font-medium tabular-nums hover:bg-resin-raised transition-colors">
                                         +15 min
                                     </button>
                                 </form>
@@ -645,52 +649,52 @@
                     <!-- Plan Steps -->
                     {#if selectedSession.amber_tasks && selectedSession.amber_tasks.length > 0}
                         <section>
-                            <h3 class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3">
-                                Plan Steps ({selectedSession.amber_tasks.length})
+                            <h3 class="text-xs font-medium text-resin-muted mb-3">
+                                Plan steps <span class="tabular-nums">{selectedSession.amber_tasks.length}</span>
                             </h3>
                             <div class="space-y-2">
                                 {#each selectedSession.amber_tasks as task, i (task.id)}
                                     {#if editingTaskId === task.id}
                                         <!-- Edit Mode -->
-                                        <div class="space-y-3 p-4 bg-resin-forest/5 rounded-lg border border-resin-forest/20">
+                                        <div class="space-y-3 p-4 bg-resin-raised/60 rounded-xl border border-resin-charcoal/8">
                                             <div>
-	                                                <label for={`task-title-${task.id}`} class="text-xs font-bold text-resin-earth/60 uppercase">Title</label>
+	                                                <label for={`task-title-${task.id}`} class="text-xs font-medium text-resin-muted">Title</label>
 	                                                <input
                                                         id={`task-title-${task.id}`}
 	                                                    type="text"
                                                     bind:value={editingTitle}
-                                                    class="w-full mt-1 px-3 py-2 rounded-lg border border-resin-forest/10 bg-white text-sm font-semibold text-resin-charcoal focus:outline-none focus:border-resin-forest/30"
+                                                    class="w-full mt-1 px-3 py-2 rounded-lg border border-resin-charcoal/8 bg-white text-sm font-medium text-resin-charcoal focus:outline-none focus:border-resin-forest/30"
                                                 />
                                             </div>
                                             <div>
-	                                                <label for={`task-description-${task.id}`} class="text-xs font-bold text-resin-earth/60 uppercase">Description (Optional)</label>
+	                                                <label for={`task-description-${task.id}`} class="text-xs font-medium text-resin-muted">Description (optional)</label>
 	                                                <textarea
                                                         id={`task-description-${task.id}`}
 	                                                    bind:value={editingDescription}
-	                                                    class="w-full mt-1 px-3 py-2 rounded-lg border border-resin-forest/10 bg-white text-sm text-resin-charcoal focus:outline-none focus:border-resin-forest/30 resize-none"
+	                                                    class="w-full mt-1 px-3 py-2 rounded-lg border border-resin-charcoal/8 bg-white text-sm text-resin-charcoal focus:outline-none focus:border-resin-forest/30 resize-none"
 	                                                    style="min-height: auto; height: {Math.min(200, Math.max(50, editingDescription.split('\n').length * 20 + 30))}px"
 	                                                ></textarea>
                                             </div>
                                             <!-- Task Duration Slider -->
                                             <div>
-	                                                <label for={`task-duration-${task.id}`} class="text-xs font-bold text-resin-earth/60 uppercase tracking-wide">
+	                                                <label for={`task-duration-${task.id}`} class="text-xs font-medium text-resin-muted">
 	                                                    Length: <span class="font-mono text-resin-forest">{editingDuration}m</span>
 	                                                </label>
 	                                                <input id={`task-duration-${task.id}`} type="range" min="5" max="240" step="5" bind:value={editingDuration}
-	                                                       class="w-full mt-1" style="accent-color: #2B4634" />
+	                                                       class="w-full mt-1" style="accent-color: #365744" />
                                             </div>
                                             <!-- Task Time Offset Slider -->
                                             {#if task.start_time}
                                             <div>
-	                                                <label for={`task-offset-${task.id}`} class="text-xs font-bold text-resin-earth/60 uppercase tracking-wide">
-	                                                    When: <span class="font-mono text-amber-600">{editingTaskOffset === 0 ? 'Original' : editingTaskOffset > 0 ? `${editingTaskOffset}m later` : `${Math.abs(editingTaskOffset)}m earlier`}</span>
+	                                                <label for={`task-offset-${task.id}`} class="text-xs font-medium text-resin-muted">
+	                                                    When: <span class="font-mono text-resin-amber-ink">{editingTaskOffset === 0 ? 'Original' : editingTaskOffset > 0 ? `${editingTaskOffset}m later` : `${Math.abs(editingTaskOffset)}m earlier`}</span>
 	                                                </label>
 	                                                <input id={`task-offset-${task.id}`} type="range" min="-120" max="120" step="5" bind:value={editingTaskOffset}
-	                                                       class="w-full mt-1" style="accent-color: #D97706" />
+	                                                       class="w-full mt-1" style="accent-color: #C98042" />
                                             </div>
                                             {/if}
                                             {#if taskSaveError}
-                                                <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
+                                                <div class="rounded-lg border border-resin-error/20 bg-resin-error/8 px-3 py-2 text-xs font-medium text-resin-error" role="alert">
                                                     {taskSaveError}
                                                 </div>
                                             {/if}
@@ -736,13 +740,13 @@
                                                         }
                                                     }}
                                                     disabled={savingTask}
-                                                    class="flex-1 px-3 py-2 bg-resin-forest text-white text-xs font-bold rounded-lg hover:bg-resin-charcoal transition-colors disabled:opacity-50"
+                                                    class="flex-1 px-3 py-2 bg-resin-forest text-white text-xs font-medium rounded-lg hover:bg-resin-charcoal transition-colors disabled:opacity-50"
                                                 >
-                                                    {savingTask ? 'Saving...' : 'Save'}
+                                                    {savingTask ? 'Saving…' : 'Save'}
                                                 </button>
                                                 <button
                                                     onclick={() => editingTaskId = null}
-                                                    class="flex-1 px-3 py-2 border border-resin-earth/20 text-resin-earth/60 text-xs font-bold rounded-lg hover:bg-resin-earth/5 transition-colors"
+                                                    class="flex-1 px-3 py-2 border border-resin-charcoal/8 text-resin-secondary text-xs font-medium rounded-lg hover:bg-resin-raised transition-colors"
                                                 >
                                                     Cancel
                                                 </button>
@@ -750,30 +754,30 @@
                                         </div>
                                     {:else}
                                         <!-- View Mode -->
-                                        <div class="flex gap-3 p-3 bg-white/50 rounded-lg border border-resin-forest/5 group hover:border-resin-forest/10 transition-colors">
+                                        <div class="flex gap-3 p-3 bg-resin-paper rounded-lg border border-resin-charcoal/8 group hover:border-resin-charcoal/16 transition-colors">
                                             <div
-                                                class="w-6 h-6 rounded-md bg-resin-forest/10 flex items-center justify-center text-xs font-bold text-resin-forest flex-shrink-0 mt-0.5"
+                                                class="w-6 h-6 rounded-md bg-resin-raised flex items-center justify-center text-xs font-medium tabular-nums text-resin-secondary flex-shrink-0 mt-0.5"
                                             >
                                                 {i + 1}
                                             </div>
                                             <div class="flex-1 min-w-0">
                                                 <div class="flex items-center justify-between gap-2 mb-1">
-                                                    <span class="text-sm font-semibold text-resin-charcoal">{task.title}</span>
-                                                    <span class="text-xs text-resin-earth/50 font-mono">{task.estimated_minutes}m</span>
+                                                    <span class="text-sm font-medium text-resin-charcoal">{task.title}</span>
+                                                    <span class="text-xs text-resin-muted font-mono tabular-nums">{task.estimated_minutes}m</span>
                                                 </div>
                                                 {#if task.start_time && task.end_time}
-                                                    <div class="text-xs text-resin-forest/70 font-semibold mb-1">
+                                                    <div class="text-xs text-resin-secondary tabular-nums mb-1">
                                                         {new Date(task.start_time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                                         {' '}
                                                         {new Date(task.start_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} – {new Date(task.end_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
                                                     </div>
                                                 {/if}
                                                 {#if task.description}
-                                                    <p class="text-xs text-resin-earth/60 mb-1 whitespace-pre-wrap">{task.description}</p>
+                                                    <p class="text-xs text-resin-muted mb-1 whitespace-pre-wrap">{task.description}</p>
                                                 {/if}
                                                 {#if task.requires_focus}
-                                                    <span class="inline-block text-[9px] font-bold text-resin-amber uppercase tracking-widest px-2 py-0.5 rounded bg-resin-amber/10 border border-resin-amber/20">
-                                                        🛡 Shield
+                                                    <span class="inline-flex items-center gap-1 text-xs text-resin-secondary">
+                                                        <Shield size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" /> Shield
                                                     </span>
                                                 {/if}
                                             </div>
@@ -786,9 +790,9 @@
                                                     editingDuration = task.estimated_minutes;
                                                     editingTaskOffset = 0;
                                                 }}
-                                                class="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 text-resin-earth/50 hover:text-resin-charcoal hover:bg-black/5 rounded text-xs font-bold"
+                                                class="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 text-resin-muted hover:text-resin-charcoal hover:bg-resin-raised rounded text-xs font-medium inline-flex items-center gap-1"
                                             >
-                                                ✎ Edit
+                                                <Pencil size={16} strokeWidth={1.5} aria-hidden="true" /> Edit
                                             </button>
                                         </div>
                                     {/if}
@@ -799,19 +803,19 @@
 
                     <!-- Adjustments (for scheduled amber sessions only - not focus blocks) -->
                     {#if selectedSession.status === 'scheduled' && selectedSession.sessionType !== 'focus'}
-                        <div class="mt-4 pt-4 border-t border-resin-earth/10 space-y-5">
+                        <div class="mt-4 pt-4 border-t border-resin-charcoal/8 space-y-6">
                             <div class="flex items-center justify-between">
-                                <p class="text-xs font-semibold text-resin-earth/50 uppercase tracking-wider">Adjustments</p>
+                                <p class="text-xs font-medium text-resin-muted">Adjustments</p>
                                 {#if isSavingAdjustments}
                                     <div class="flex items-center gap-1.5">
                                         <div class="w-1.5 h-1.5 rounded-full bg-resin-forest animate-pulse"></div>
-                                        <span class="text-[10px] text-resin-forest font-bold uppercase">Saving...</span>
+                                        <span class="text-xs text-resin-forest">Saving…</span>
                                     </div>
                                 {/if}
                             </div>
 
                             {#if adjustmentError}
-                                <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
+                                <div class="rounded-lg border border-resin-error/20 bg-resin-error/8 px-3 py-2 text-xs font-medium text-resin-error" role="alert">
                                     {adjustmentError}
                                 </div>
                             {/if}
@@ -820,12 +824,12 @@
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-2">
-                                        <span class="text-lg">{ic.icon}</span>
-                                        <span class="text-sm font-bold text-resin-charcoal">{ic.label}</span>
+                                        <IntensityIcon size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" />
+                                        <span class="text-sm font-medium text-resin-charcoal">{ic.label}</span>
                                     </div>
-                                    <span class="text-xs font-mono text-resin-forest font-bold">{Math.round(intensityValue * 100)}%</span>
+                                    <span class="text-xs font-mono tabular-nums text-resin-secondary">{Math.round(intensityValue * 100)}%</span>
                                 </div>
-                                <p class="text-xs text-resin-earth/60">{ic.status}</p>
+                                <p class="text-xs text-resin-muted">{ic.status}</p>
                                 <input type="range" min="0" max="1" step="0.05"
                                        bind:value={intensityValue}
                                        oninput={() => {
@@ -835,12 +839,12 @@
                                        style="accent-color: {ic.color}"
                                        class="w-full" />
                                 <!-- Intensity Tier Badges -->
-                                <div class="flex gap-2 text-xs font-bold">
+                                <div class="flex gap-4 text-xs text-resin-secondary">
                                     {#if ic.blocking}
-                                        <span class="px-2 py-1 rounded bg-amber-100 border border-amber-200 text-amber-700">🛡 Blocking</span>
+                                        <span class="inline-flex items-center gap-1"><Shield size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" /> Blocking</span>
                                     {/if}
                                     {#if ic.photo}
-                                        <span class="px-2 py-1 rounded bg-orange-100 border border-orange-200 text-orange-700">📸 Photo Proof</span>
+                                        <span class="inline-flex items-center gap-1"><Camera size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" /> Photo proof</span>
                                     {/if}
                                 </div>
                                 <!-- Preset Buttons -->
@@ -848,8 +852,8 @@
                                     {#each intensityConfigs as config, idx}
                                         <button
                                             onclick={() => { intensityValue = idx === 0 ? 0.25 : idx === 1 ? 0.5 : idx === 2 ? 0.75 : 1.0; saveIntensity(); }}
-                                            class="flex-1 text-[11px] font-bold px-2 py-1.5 rounded transition-all border-2 {intensityTier === idx ? 'border-current text-white' : 'border-transparent text-white/70 hover:text-white'}"
-                                            style="background-color: {intensityTier === idx ? config.color : config.color + '40'}; border-color: {intensityTier === idx ? config.color : 'transparent'}"
+                                            class="flex-1 text-xs font-medium px-2 py-1.5 rounded-md transition-colors {intensityTier === idx ? 'text-white' : 'bg-resin-raised text-resin-secondary hover:bg-[#E6DED1]'}"
+                                            style={intensityTier === idx ? `background-color: ${config.color}` : ''}
                                         >
                                             {config.label}
                                         </button>
@@ -860,8 +864,8 @@
                             <!-- Duration -->
                             <div class="space-y-3">
                                 <div class="flex justify-between items-center">
-                                    <span class="text-xs font-medium text-resin-earth/70">Total Duration</span>
-                                    <span class="text-xs font-bold text-resin-forest">{formatDuration(totalDuration)}</span>
+                                    <span class="text-xs font-medium text-resin-muted">Total duration</span>
+                                    <span class="text-xs font-medium tabular-nums text-resin-charcoal">{formatDuration(totalDuration)}</span>
                                 </div>
                                 <input type="range" min="5" max={Math.max(240, (aiPickedDuration || totalDuration) * 2)} step="5"
                                        bind:value={totalDuration}
@@ -875,7 +879,7 @@
                                     {#each durationPresets as preset}
                                         <button
                                             onclick={() => { totalDuration = preset; scaleDurations(); }}
-                                            class="text-[11px] font-bold px-2.5 py-1.5 rounded transition-all {totalDuration === preset ? 'bg-resin-forest text-white shadow-sm' : 'bg-resin-earth/10 text-resin-earth/70 hover:bg-resin-earth/15'}"
+                                            class="text-xs font-medium tabular-nums px-2.5 py-1.5 rounded-md transition-colors {totalDuration === preset ? 'bg-resin-charcoal text-white' : 'bg-resin-raised text-resin-secondary hover:bg-[#E6DED1]'}"
                                         >
                                             {formatDuration(preset)}
                                         </button>
@@ -886,9 +890,9 @@
                             <!-- Start Time -->
                             {#if startTimeDate}
                             <div class="space-y-2">
-                                <span class="text-xs font-medium text-resin-earth/70">Start Time</span>
+                                <span class="text-xs font-medium text-resin-muted">Start time</span>
                                 <input type="datetime-local" bind:value={startTimeDate} onchange={saveStartTime}
-                                       class="w-full text-sm border border-resin-earth/20 rounded-lg px-2 py-1 focus:outline-none focus:border-resin-forest/50" />
+                                       class="w-full text-sm border border-resin-charcoal/8 bg-white rounded-lg px-3 py-2 focus:outline-none focus:border-resin-amber/40" />
                                 <div class="space-y-1">
                                     <input type="range" min="-120" max="120" step="15"
                                            bind:value={startTimeOffset}
@@ -896,10 +900,10 @@
                                                clearTimeout(adjustmentSaveTimeout);
                                                adjustmentSaveTimeout = setTimeout(() => shiftTimes(), 800);
                                            }}
-                                           class="w-full accent-amber-500" />
-                                    <div class="flex justify-between text-xs text-resin-earth/40">
+                                           class="w-full accent-resin-amber" />
+                                    <div class="flex justify-between text-xs text-resin-muted">
                                         <span>-2h</span>
-                                        <span class="font-semibold text-amber-600 font-mono">
+                                        <span class="font-medium text-resin-amber-ink font-mono tabular-nums">
                                             {formatOffset(startTimeOffset)}
                                         </span>
                                         <span>+2h</span>
@@ -912,9 +916,9 @@
 
                     <!-- Info for Focus Sessions -->
                     {#if selectedSession.sessionType === 'focus'}
-                        <div class="mt-4 pt-4 border-t border-resin-amber/20 bg-resin-amber/5 p-3 rounded-lg">
-                            <p class="text-xs text-resin-amber/80">
-                                <span class="font-semibold">Focus Block:</span> This is an automated focus session from your schedule. It will automatically mark as completed when the timer reaches zero.
+                        <div class="mt-4 rounded-lg border border-resin-charcoal/8 bg-resin-raised/60 p-3">
+                            <p class="text-xs text-resin-secondary">
+                                <span class="font-medium text-resin-charcoal">Focus block.</span> This focus session comes from your schedule. It marks itself completed when the timer reaches zero.
                             </p>
                         </div>
                     {/if}
@@ -936,7 +940,7 @@
                                                 bonusStones: reward.bonusStones || 0,
                                                 forestHealthGain: reward.forestHealthGain || 3,
                                                 celebrationLevel: reward.celebrationLevel || 'standard',
-                                                message: reward.message || 'Session completed!'
+                                                message: reward.message || 'Session completed'
                                             };
                                             showCelebration = true;
                                             setTimeout(() => { showCelebration = false; }, 3000);
@@ -965,11 +969,9 @@
                                     showIgniteRitual = true;
                                     pendingSessionCompletion = selectedSession.id;
                                 }}
-                                class="w-full px-4 py-2.5 bg-resin-forest text-white font-bold rounded-xl hover:bg-resin-charcoal transition-all text-sm flex items-center justify-center gap-2"
+                                class="w-full px-4 py-2.5 bg-resin-forest text-white font-medium rounded-lg hover:bg-resin-charcoal transition-colors text-sm flex items-center justify-center gap-2"
                             >
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                </svg>
+                                <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                                 Complete
                             </button>
                             <form
@@ -984,11 +986,9 @@
                                 />
                                 <button
                                     type="submit"
-                                    class="w-full px-4 py-2.5 bg-red-500/10 border border-red-500/20 text-red-600 font-bold rounded-xl hover:bg-red-500/20 transition-all text-sm flex items-center justify-center gap-2"
+                                    class="w-full px-4 py-2.5 bg-resin-error/8 border border-resin-error/20 text-resin-error font-medium rounded-lg hover:bg-resin-error/12 transition-colors text-sm flex items-center justify-center gap-2"
                                 >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
+                                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
                                     Cancel
                                 </button>
                             </form>
@@ -998,17 +998,17 @@
                     <!-- Reflection (if available) -->
                     {#if selectedSession.rating || selectedSession.reflection}
                         <section>
-                            <h3 class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3">
+                            <h3 class="text-xs font-medium text-resin-muted mb-3">
                                 Reflection
                             </h3>
                             {#if selectedSession.rating}
-                                <div class="mb-2">
-                                    <span class="text-sm">{'⭐'.repeat(selectedSession.rating)}</span>
-                                    <span class="text-xs text-resin-earth/50 ml-1">{selectedSession.rating}/5</span>
+                                <div class="mb-2 flex items-center">
+                                    <span class="inline-flex items-center gap-1 text-resin-amber-ink" aria-hidden="true">{#each Array.from({ length: selectedSession.rating }) as _}<Star size={16} strokeWidth={1.5} class="fill-current" />{/each}</span>
+                                    <span class="text-xs tabular-nums text-resin-muted ml-1">{selectedSession.rating}/5</span>
                                 </div>
                             {/if}
                             {#if selectedSession.reflection}
-                                <p class="text-sm text-resin-charcoal/80 italic bg-white/50 p-3 rounded-lg border border-resin-forest/5">
+                                <p class="text-sm text-resin-secondary bg-resin-paper p-3 rounded-lg border border-resin-charcoal/8">
                                     {selectedSession.reflection}
                                 </p>
                             {/if}
@@ -1019,31 +1019,27 @@
                 {/if}
 
                 <!-- Action Bar -->
-                <div class="flex-shrink-0 px-6 py-4 border-t border-resin-forest/5 bg-white/30 flex items-center justify-between gap-3">
+                <div class="flex-shrink-0 px-6 py-4 border-t border-resin-charcoal/8 bg-resin-paper flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
                         {#if selectedSession.status === 'draft'}
-                            <div class="flex items-center gap-2 px-3 py-1.5 bg-resin-earth/10 border border-resin-earth/20 rounded-full">
-                                <div class="w-1.5 h-1.5 rounded-full bg-resin-earth"></div>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-resin-earth">Draft</span>
+                            <div class="flex items-center gap-2">
+                                <div class="w-1.5 h-1.5 rounded-full bg-resin-earth/60"></div>
+                                <span class="text-xs text-resin-secondary">Draft</span>
                             </div>
                         {:else if selectedSession.status === 'scheduled'}
-                            <div class="flex items-center gap-2 px-3 py-1.5 bg-resin-amber/10 border border-resin-amber/20 rounded-full">
-                                <div class="w-1.5 h-1.5 rounded-full bg-resin-amber animate-pulse"></div>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-resin-amber">Scheduled · {formatDuration(sessionFocusMinutes)}</span>
+                            <div class="flex items-center gap-2">
+                                <div class="w-1.5 h-1.5 rounded-full bg-resin-amber"></div>
+                                <span class="text-xs tabular-nums text-resin-secondary">Scheduled · {formatDuration(sessionFocusMinutes)}</span>
                             </div>
                         {:else if selectedSession.status === 'completed'}
-                            <div class="flex items-center gap-2 px-4 py-2 bg-resin-forest/10 rounded-xl border border-resin-forest/20">
-                                <svg class="w-4 h-4 text-resin-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                </svg>
-                                <span class="text-xs font-bold text-resin-forest uppercase">Completed</span>
+                            <div class="flex items-center gap-2">
+                                <Check size={16} strokeWidth={1.5} class="text-resin-forest" aria-hidden="true" />
+                                <span class="text-xs text-resin-forest">Completed</span>
                             </div>
                         {:else if selectedSession.status === 'canceled'}
-                            <div class="flex items-center gap-2 px-4 py-2 bg-red-500/10 rounded-xl border border-red-500/20">
-                                <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                                <span class="text-xs font-bold text-red-600 uppercase">Canceled</span>
+                            <div class="flex items-center gap-2">
+                                <X size={16} strokeWidth={1.5} class="text-resin-error" aria-hidden="true" />
+                                <span class="text-xs text-resin-error">Canceled</span>
                             </div>
                         {/if}
                     </div>
@@ -1097,7 +1093,7 @@
                                 <button
                                     type="submit"
                                     disabled={activatingId === selectedSession.id}
-                                    class="px-5 py-2.5 bg-resin-amber text-resin-charcoal font-bold rounded-xl shadow-lg shadow-resin-amber/20 hover:shadow-resin-amber/40 hover:-translate-y-0.5 transition-all text-sm flex items-center gap-2 disabled:opacity-90 disabled:cursor-not-allowed active:scale-95 relative overflow-hidden"
+                                    class="px-4 py-2.5 bg-resin-charcoal text-white font-medium rounded-lg hover:bg-resin-forest transition-[background-color,transform] text-sm flex items-center gap-2 disabled:opacity-90 disabled:cursor-not-allowed active:scale-[0.98]"
                                 >
                                     {#if activatingId === selectedSession.id}
                                         <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1105,15 +1101,13 @@
                                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                         </svg>
                                     {:else if successId === selectedSession.id}
-                                        <svg class="w-4 h-4 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                        </svg>
+                                        <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                                     {:else}
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                                         </svg>
                                     {/if}
-                                    <span>{successId === selectedSession.id ? 'Activated!' : 'Activate Plan'}</span>
+                                    <span>{successId === selectedSession.id ? 'Activated' : 'Activate plan'}</span>
                                 </button>
                             </form>
                         {/if}
@@ -1163,7 +1157,7 @@
                                     deleteError = null;
                                     showDeleteModal = true;
                                 }}
-                                class="px-3 py-2.5 text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg transition-all text-sm font-bold flex items-center justify-center gap-1.5"
+                                class="px-3 py-2.5 text-resin-error hover:bg-resin-error/8 border border-resin-charcoal/8 rounded-lg transition-colors text-sm font-medium flex items-center justify-center gap-1.5"
                             >
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1197,19 +1191,19 @@
                                     }
                                 }}
                                 disabled={insightsLoading}
-                                class="px-4 py-2.5 bg-resin-amber/10 border border-resin-amber/30 text-resin-amber font-semibold rounded-xl hover:bg-resin-amber/20 transition-all text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                class="px-4 py-2.5 bg-resin-paper border border-resin-charcoal/8 text-resin-charcoal font-medium rounded-lg hover:bg-resin-raised transition-colors text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {#if insightsLoading}
                                     <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                                     </svg>
-                                    <span>Loading...</span>
+                                    <span>Loading…</span>
                                 {:else}
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
                                     </svg>
-                                    <span>AI Insights</span>
+                                    <span>Insights</span>
                                 {/if}
                             </button>
                         {/if}
@@ -1219,11 +1213,9 @@
                 <!-- Empty State -->
                 <div class="flex items-center justify-center h-full">
                     <div class="text-center">
-                        <svg class="w-12 h-12 mx-auto text-resin-earth/30 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
+                        <CalendarIcon size={18} strokeWidth={1.5} class="mx-auto mb-4 text-resin-muted" />
                         <p class="text-resin-charcoal font-medium">No session selected</p>
-                        <p class="text-sm text-resin-earth mt-1">Choose a session to view details</p>
+                        <p class="text-sm text-resin-muted mt-1">Choose a session to view details</p>
                     </div>
                 </div>
             {/if}
@@ -1288,23 +1280,21 @@
 
 <!-- Clear Day Confirmation Modal -->
 {#if showClearConfirm && dateToClear}
-    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[100]" in:fade>
-        <div class="bg-white/95 backdrop-blur-sm rounded-xl p-8 max-w-sm w-full mx-4 shadow-2xl border border-resin-forest/5" in:fly={{ y: 20 }}>
+    <div class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-[100]" in:fade={{ duration: 200 }}>
+        <div class="bg-resin-paper rounded-2xl p-6 max-w-sm w-full mx-4 shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-resin-charcoal/8" in:fly={{ y: 8, duration: 300 }}>
             <!-- Icon -->
-            <div class="w-16 h-16 bg-resin-amber/10 rounded-lg flex items-center justify-center mb-6 mx-auto">
-                <svg class="w-8 h-8 text-resin-amber" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
+            <div class="w-10 h-10 bg-resin-raised rounded-lg flex items-center justify-center mb-4 mx-auto text-resin-secondary">
+                <Trash2 size={18} strokeWidth={1.5} />
             </div>
 
             <!-- Content -->
             <div class="text-center mb-8">
-                <h3 class="text-2xl font-serif font-bold text-resin-charcoal mb-3">Clear this day?</h3>
-                <p class="text-sm text-resin-earth/70 leading-relaxed">
-                    Remove all Amber plans scheduled for <strong class="text-resin-charcoal">{dateToClear.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</strong>. Calendar events will be deleted.
+                <h3 class="text-2xl font-serif font-normal text-resin-charcoal mb-3">Clear this day?</h3>
+                <p class="text-sm text-resin-muted leading-relaxed">
+                    Remove all Amber plans scheduled for <strong class="font-medium text-resin-charcoal">{dateToClear.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</strong>. Calendar events will be deleted.
                 </p>
                 {#if clearDayError}
-                    <p class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+                    <p class="mt-4 rounded-lg border border-resin-error/20 bg-resin-error/8 p-3 text-sm text-resin-error" role="alert">
                         {clearDayError}
                     </p>
                 {/if}
@@ -1318,7 +1308,7 @@
                         showClearConfirm = false;
                     }}
                     disabled={clearingDate !== null}
-                    class="flex-1 px-4 py-3 text-sm font-bold text-resin-earth/70 bg-white/50 hover:bg-white/80 border border-resin-forest/10 rounded-xl transition-all disabled:opacity-50"
+                    class="flex-1 px-4 py-3 text-sm font-medium text-resin-secondary bg-resin-paper hover:bg-resin-raised border border-resin-charcoal/8 rounded-lg transition-colors disabled:opacity-50"
                 >
                     Cancel
                 </button>
@@ -1347,9 +1337,9 @@
                     <button
                         type="submit"
                         disabled={clearingDate !== null}
-                        class="w-full px-4 py-3 text-sm font-bold bg-resin-amber text-resin-charcoal hover:bg-resin-amber/90 rounded-xl shadow-lg shadow-resin-amber/20 transition-all disabled:opacity-50"
+                        class="w-full px-4 py-3 text-sm font-medium bg-resin-charcoal text-white hover:bg-resin-forest rounded-lg transition-colors disabled:opacity-50"
                     >
-                        {clearingDate ? 'Clearing...' : 'Clear Day'}
+                        {clearingDate ? 'Clearing…' : 'Clear day'}
                     </button>
                 </form>
             </div>
@@ -1359,19 +1349,17 @@
 
 <!-- Session Scheduling Working Modal with Progress -->
 {#if isSelectedSessionScheduling || justCompletedSessionId === selectedSession?.id}
-    <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100]" transition:fade>
-        <div class="bg-white rounded-xl p-8 max-w-sm w-full mx-4 shadow-2xl" transition:fly={{ y: 20 }}>
+    <div class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-[100]" transition:fade={{ duration: 200 }}>
+        <div class="bg-resin-paper border border-resin-charcoal/8 shadow-[0_8px_24px_rgba(0,0,0,0.06)] rounded-2xl p-6 max-w-sm w-full mx-4" transition:fly={{ y: 8, duration: 300 }}>
             {#if justCompletedSessionId === selectedSession?.id}
                 <!-- SUCCESS STATE -->
                 <div class="flex flex-col items-center gap-5">
-                    <div class="w-16 h-16 bg-green-50 rounded-lg flex items-center justify-center">
-                        <svg class="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                        </svg>
+                    <div class="w-10 h-10 bg-resin-raised rounded-lg flex items-center justify-center text-resin-forest">
+                        <Check size={18} strokeWidth={1.5} />
                     </div>
                     <div class="text-center">
-                        <h3 class="text-xl font-serif font-bold text-resin-charcoal mb-1">Plan Ready</h3>
-                        <p class="text-sm text-resin-earth/70">
+                        <h3 class="text-xl font-serif font-normal text-resin-charcoal mb-1">Plan ready</h3>
+                        <p class="text-sm text-resin-muted">
                             {selectedSession?.display_title || 'Your plan'} is scheduled
                         </p>
                     </div>
@@ -1379,26 +1367,26 @@
             {:else}
                 <!-- WORKING STATE -->
                 <div class="flex flex-col items-center gap-5">
-                    <div class="w-16 h-16 bg-resin-amber/10 rounded-lg flex items-center justify-center">
-                        <svg class="w-8 h-8 text-resin-amber animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="w-10 h-10 bg-resin-raised rounded-lg flex items-center justify-center">
+                        <svg class="w-5 h-5 text-resin-amber animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                         </svg>
                     </div>
                     <div class="text-center">
-                        <h3 class="text-lg font-serif font-bold text-resin-charcoal mb-1">
+                        <h3 class="text-lg font-medium text-resin-charcoal mb-1">
                             {selectedSession?.display_title || 'Your plan'}
                         </h3>
                         <!-- Animated step label with key for transition -->
                         {#key schedulingStep}
-                            <p class="text-sm text-resin-amber font-medium" transition:fade={{ duration: 300 }}>
-                                {SCHEDULING_STEPS[schedulingStep].icon} {SCHEDULING_STEPS[schedulingStep].label}
+                            <p class="text-sm text-resin-secondary" transition:fade={{ duration: 300 }}>
+                                {SCHEDULING_STEPS[schedulingStep].label}
                             </p>
                         {/key}
                         <!-- Progress dots -->
                         <div class="flex gap-1 justify-center mt-3">
                             {#each SCHEDULING_STEPS as _, i}
-                                <div class="h-1.5 rounded-full transition-all duration-500 {i <= schedulingStep ? 'bg-resin-amber w-4' : 'bg-resin-amber/20 w-1.5'}"></div>
+                                <div class="h-1.5 w-1.5 rounded-full transition-colors duration-300 {i <= schedulingStep ? 'bg-resin-amber' : 'bg-resin-charcoal/10'}"></div>
                             {/each}
                         </div>
                     </div>
@@ -1410,30 +1398,28 @@
 
     <!-- Google Sign In Modal -->
     {#if showGoogleSignIn}
-        <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div class="bg-white rounded-lg shadow-2xl max-w-md w-full p-8 space-y-6">
+        <div class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-50 p-4">
+            <div class="bg-resin-paper border border-resin-charcoal/8 shadow-[0_8px_24px_rgba(0,0,0,0.06)] rounded-2xl max-w-md w-full p-6 space-y-6">
                 <!-- Icon -->
                 <div class="flex justify-center">
-                    <div class="w-16 h-16 bg-resin-amber/10 rounded-full flex items-center justify-center">
-                        <svg class="w-8 h-8 text-resin-amber" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m6 2a6 6 0 11-12 0 6 6 0 0112 0zM12 9v2m-2-2h4" />
-                        </svg>
+                    <div class="w-10 h-10 bg-resin-raised rounded-lg flex items-center justify-center text-resin-secondary">
+                        <CalendarIcon size={18} strokeWidth={1.5} />
                     </div>
                 </div>
 
                 <!-- Title -->
                 <div class="text-center">
-                    <h2 class="text-2xl font-bold text-resin-charcoal mb-2">
+                    <h2 class="text-2xl font-serif font-normal text-resin-charcoal mb-2">
                         Connect Google Calendar
                     </h2>
-                    <p class="text-sm text-resin-earth/70">
+                    <p class="text-sm text-resin-muted">
                         To schedule your plans, we need access to your Google Calendar.
                     </p>
                 </div>
 
                 {#if googleSignInError}
-                    <div class="bg-red-50 border border-red-200 rounded-lg p-3">
-                        <p class="text-sm text-red-700">{googleSignInError}</p>
+                    <div class="bg-resin-error/8 border border-resin-error/20 rounded-lg p-3">
+                        <p class="text-sm text-resin-error">{googleSignInError}</p>
                     </div>
                 {/if}
 
@@ -1444,14 +1430,14 @@
                             showGoogleSignIn = false;
                             googleSignInError = null;
                         }}
-                        class="flex-1 px-4 py-2.5 border border-resin-earth/20 rounded-lg text-resin-charcoal font-semibold hover:bg-resin-earth/5 transition-colors"
+                        class="flex-1 px-4 py-2.5 border border-resin-charcoal/8 rounded-lg text-resin-charcoal font-medium hover:bg-resin-raised transition-colors"
                     >
                         Cancel
                     </button>
                     <form method="POST" action="/account?/signInWithGoogle" class="flex-1">
                         <button
                             type="submit"
-                            class="w-full px-4 py-2.5 bg-resin-amber text-resin-charcoal font-semibold rounded-lg hover:bg-resin-amber/90 transition-colors flex items-center justify-center gap-2"
+                            class="w-full px-4 py-2.5 bg-resin-charcoal text-white font-medium rounded-lg hover:bg-resin-forest transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -1464,7 +1450,7 @@
                     </form>
                 </div>
 
-                <p class="text-xs text-resin-earth/50 text-center">
+                <p class="text-xs text-resin-muted text-center">
                     We use your Google Calendar to find the best time to schedule your focus sessions.
                 </p>
             </div>
@@ -1473,58 +1459,53 @@
 
     <!-- Insights Modal -->
     {#if showInsights && insightsData}
-        <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div class="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-8 space-y-6">
+        <div class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-50 p-4">
+            <div class="bg-resin-paper border border-resin-charcoal/8 shadow-[0_8px_24px_rgba(0,0,0,0.06)] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-6">
                 <!-- Header -->
                 <div class="flex items-start justify-between">
                     <div>
-                        <h2 class="text-2xl font-bold text-resin-charcoal flex items-center gap-2">
-                            <svg class="w-6 h-6 text-resin-amber" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                            Session Insights
+                        <h2 class="text-2xl font-serif font-normal text-resin-charcoal">
+                            Session insights
                         </h2>
-                        <p class="text-sm text-resin-earth/60 mt-1">{selectedSession?.display_title}</p>
+                        <p class="text-sm text-resin-muted mt-1">{selectedSession?.display_title}</p>
                     </div>
                     <button
                         onclick={() => showInsights = false}
                         aria-label="Close insights"
-                        class="text-resin-earth/40 hover:text-resin-earth/60 transition-colors"
+                        class="rounded-lg p-1 text-resin-muted hover:bg-resin-raised hover:text-resin-charcoal transition-colors"
                     >
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
+                        <X size={18} strokeWidth={1.5} />
                     </button>
                 </div>
 
                 <!-- Metrics -->
-                <div class="grid grid-cols-4 gap-4">
-                    <div class="bg-resin-forest/5 rounded-lg p-4">
-                        <p class="text-xs text-resin-earth/60 font-semibold">Est. Time</p>
-                        <p class="text-2xl font-bold text-resin-charcoal">{insightsData.insights.totalEstimated}m</p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-resin-raised/60 rounded-xl p-4">
+                        <p class="text-xs text-resin-muted">Estimated</p>
+                        <p class="text-2xl font-medium tabular-nums text-resin-charcoal">{insightsData.insights.totalEstimated}m</p>
                     </div>
-                    <div class="bg-resin-amber/5 rounded-lg p-4">
-                        <p class="text-xs text-resin-earth/60 font-semibold">Actual</p>
-                        <p class="text-2xl font-bold text-resin-amber">{insightsData.insights.totalActual}m</p>
+                    <div class="bg-resin-raised/60 rounded-xl p-4">
+                        <p class="text-xs text-resin-muted">Actual</p>
+                        <p class="text-2xl font-medium tabular-nums text-resin-charcoal">{insightsData.insights.totalActual}m</p>
                     </div>
-                    <div class="bg-resin-forest/5 rounded-lg p-4">
-                        <p class="text-xs text-resin-earth/60 font-semibold">Completed</p>
-                        <p class="text-2xl font-bold text-resin-charcoal">{insightsData.insights.completedTasks}/{insightsData.insights.taskCount}</p>
+                    <div class="bg-resin-raised/60 rounded-xl p-4">
+                        <p class="text-xs text-resin-muted">Completed</p>
+                        <p class="text-2xl font-medium tabular-nums text-resin-charcoal">{insightsData.insights.completedTasks}/{insightsData.insights.taskCount}</p>
                     </div>
-                    <div class="bg-blue-100/50 rounded-lg p-4">
-                        <p class="text-xs text-resin-earth/60 font-semibold">Accuracy</p>
-                        <p class="text-2xl font-bold text-blue-600">{insightsData.insights.accuracy}%</p>
+                    <div class="bg-resin-raised/60 rounded-xl p-4">
+                        <p class="text-xs text-resin-muted">Accuracy</p>
+                        <p class="text-2xl font-medium tabular-nums text-resin-amber-ink">{insightsData.insights.accuracy}%</p>
                     </div>
                 </div>
 
                 <!-- AI Insights -->
                 {#if insightsData.aiInsights}
-                    <div class="bg-gradient-to-br from-resin-amber/10 to-orange-100/20 rounded-xl p-6 border border-resin-amber/20">
-                        <h3 class="font-bold text-resin-charcoal mb-3 flex items-center gap-2">
-                            <span>💡</span>
-                            AI Feedback
+                    <div class="rounded-xl p-6 border border-resin-charcoal/8">
+                        <h3 class="font-medium text-resin-charcoal mb-3 flex items-center gap-2">
+                            <Lightbulb size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" />
+                            Feedback
                         </h3>
-                        <div class="text-sm text-resin-charcoal/80 whitespace-pre-wrap leading-relaxed font-light">
+                        <div class="text-sm text-resin-secondary whitespace-pre-wrap leading-relaxed">
                             {insightsData.aiInsights}
                         </div>
                     </div>
@@ -1534,7 +1515,7 @@
                 <div class="flex gap-3">
                     <button
                         onclick={() => showInsights = false}
-                        class="flex-1 px-4 py-3 border border-resin-earth/20 rounded-lg text-resin-charcoal font-semibold hover:bg-resin-earth/5 transition-colors"
+                        class="flex-1 px-4 py-3 border border-resin-charcoal/8 rounded-lg text-resin-charcoal font-medium hover:bg-resin-raised transition-colors"
                     >
                         Done
                     </button>
@@ -1544,12 +1525,10 @@
                                 window.location.href = '/insights';
                             }
                         }}
-                        class="flex-1 px-4 py-3 bg-resin-forest/10 border border-resin-forest/20 rounded-lg text-resin-forest font-semibold hover:bg-resin-forest/20 transition-colors flex items-center justify-center gap-2"
+                        class="flex-1 px-4 py-3 bg-resin-charcoal rounded-lg text-white font-medium hover:bg-resin-forest transition-colors flex items-center justify-center gap-2"
                     >
-                        <span>View All Stats</span>
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                        </svg>
+                        <span>View all stats</span>
+                        <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                 </div>
             </div>
@@ -1561,7 +1540,7 @@
 {#if selectedSession && pendingSessionCompletion === selectedSession.id}
     <AmberIgniteRitual
         visible={showIgniteRitual}
-        planTitle={selectedSession.display_title || 'Amber Session'}
+        planTitle={selectedSession.display_title || 'Amber session'}
         durationMinutes={selectedSession.ai_plan?.[0]?.duration_minutes || 30}
         onIgnite={() => {
             showIgniteRitual = false;
@@ -1587,28 +1566,28 @@
 
 {#if calendarError}
     <div
-        class="fixed bottom-8 right-8 max-w-sm z-40 rounded-xl p-4 bg-red-50 text-red-800 shadow-lg border border-red-200"
-        transition:fly={{ x: 400, duration: 300 }}
+        class="fixed bottom-8 right-8 max-w-sm z-40 rounded-xl p-4 bg-resin-paper text-resin-error shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-resin-error/20"
+        transition:fly={{ y: 8, duration: 300 }}
         role="alert"
     >
-        <p class="font-semibold text-sm">Calendar sync needs attention</p>
+        <p class="font-medium text-sm">Calendar sync needs attention</p>
         <p class="text-xs mt-1">{calendarError}</p>
-        <button class="text-xs font-bold underline mt-2" onclick={() => (calendarError = null)}>Dismiss</button>
+        <button class="text-xs font-medium underline mt-2" onclick={() => (calendarError = null)}>Dismiss</button>
     </div>
 {/if}
 
 {#if activationError}
     <div
-        class="fixed bottom-8 right-8 max-w-sm z-40 rounded-xl p-4 bg-resin-amber/95 text-resin-charcoal shadow-lg border border-white/30"
-        transition:fly={{ x: 400, duration: 300 }}
+        class="fixed bottom-8 right-8 max-w-sm z-40 rounded-xl p-4 bg-resin-paper text-resin-charcoal shadow-[0_8px_24px_rgba(0,0,0,0.06)] border border-resin-charcoal/8"
+        transition:fly={{ y: 8, duration: 300 }}
     >
         <div class="flex items-start gap-3">
-            <span class="text-xl">🔒</span>
+            <Lock size={18} strokeWidth={1.5} class="mt-0.5 text-resin-muted" aria-hidden="true" />
             <div class="flex-1">
-                <p class="font-semibold text-sm">Resin Pro needed</p>
-                <p class="text-xs text-resin-charcoal/75 mt-1">{activationError}</p>
+                <p class="font-medium text-sm">Resin Pro needed</p>
+                <p class="text-xs text-resin-secondary mt-1">{activationError}</p>
                 <button
-                    class="text-xs font-bold underline mt-2"
+                    class="text-xs font-medium underline mt-2"
                     onclick={() => (activationError = null)}
                 >
                     Got it
@@ -1622,14 +1601,14 @@
 <!-- Recovery suggestion toast -->
 {#if showRecoverySuggestion}
     <div
-        class="fixed bottom-8 right-8 max-w-sm z-40 rounded-xl p-4 bg-gradient-to-r from-resin-forest/90 to-resin-forest/80 text-white shadow-lg border border-white/20"
-        transition:fly={{ x: 400, duration: 300 }}
+        class="fixed bottom-8 right-8 max-w-sm z-40 rounded-xl p-4 bg-resin-forest text-white shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+        transition:fly={{ y: 8, duration: 300 }}
     >
         <div class="flex items-center gap-3">
-            <span class="text-2xl">☕</span>
+            <Coffee size={18} strokeWidth={1.5} aria-hidden="true" />
             <div>
-                <p class="font-semibold text-sm">Great work! 🎯</p>
-                <p class="text-xs text-white/80 mt-1">Consider a 10-min break before your next session.</p>
+                <p class="font-medium text-sm">Session done</p>
+                <p class="text-xs text-white/80 mt-1">Take a 10-minute break before your next session.</p>
             </div>
         </div>
     </div>
@@ -1638,7 +1617,7 @@
 <!-- Delete confirmation modal -->
 <ConfirmDeleteModal
     isOpen={showDeleteModal}
-    title="Delete This Plan?"
+    title="Delete this plan?"
     message="Deleting this plan will permanently remove it and all its tasks. This action cannot be undone."
     isLoading={deletingSession}
     error={deleteError}

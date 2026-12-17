@@ -1,5 +1,6 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
+    import { Archive, Check, ChevronLeft, ChevronRight, Plus, X, AlertCircle, Trash2, Play } from "lucide-svelte";
     import { parseCommands } from "$lib/utils/commandParser";
     import CommandPalette from "$lib/components/ui/CommandPalette.svelte";
     import ConfirmDeleteModal from "$lib/components/ui/ConfirmDeleteModal.svelte";
@@ -171,7 +172,7 @@
 
     const handleDeleteResult = async (result: any, successMessage: string) => {
         if (result.type !== "success" || !result.data?.success) {
-            showToast(result.data?.error || "Failed to delete note.");
+            showToast(result.data?.error || "Could not delete the note");
             return;
         }
 
@@ -280,54 +281,42 @@
     <!-- Header -->
     <div class="flex items-center justify-between mb-3">
         <div>
-            <h1 class="text-3xl font-serif font-bold text-resin-charcoal">
-                Saved Notes
+            <h1 class="text-4xl font-serif font-normal text-resin-charcoal">
+                Saved notes
             </h1>
-            <p class="text-resin-earth/70 mt-1">{formatDate(today)}</p>
+            <p class="text-resin-muted mt-1">{formatDate(today)}</p>
         </div>
     </div>
     <!-- Active Area Split View -->
     <div
-        class="flex-1 flex gap-4 relative overflow-hidden transition-all duration-500"
+        class="flex-1 flex gap-4 relative overflow-hidden transition-colors duration-500"
     >
         <!-- Toggle Button (Desktop only) -->
         <button
             onclick={toggleSidebar}
-            class="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-30 w-8 h-12 bg-white/80 backdrop-blur-sm border border-resin-forest/10 rounded-r-xl shadow-sm items-center justify-center text-resin-earth hover:text-resin-amber transition-all shadow-premium {isSidebarOpen
+            class="hidden sm:flex absolute left-0 top-1/2 -translate-y-1/2 z-30 w-8 h-12 bg-resin-paper border border-resin-charcoal/8 rounded-r-lg items-center justify-center text-resin-muted hover:text-resin-charcoal transition-[color,background-color,transform] duration-300 {isSidebarOpen
                 ? 'translate-x-80'
                 : 'translate-x-0'}"
-            title={isSidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+            title={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
         >
-            <svg
-                class="w-4 h-4 transition-transform duration-300 {isSidebarOpen
-                    ? 'rotate-180'
-                    : ''}"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                ><path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2.5"
-                    d="M9 5l7 7-7 7"
-                ></path></svg
-            >
+            <ChevronRight size={16} strokeWidth={1.5} class="transition-transform duration-300 {isSidebarOpen ? 'rotate-180' : ''}" />
         </button>
 
         <!-- Sidebar Navigation Drawer -->
         <div
-            class="h-full flex-shrink-0 flex flex-col bg-white/60 backdrop-blur-md rounded-lg shadow-premium border border-resin-forest/5 overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] {isSidebarOpen
+            class="h-full flex-shrink-0 flex flex-col bg-resin-paper rounded-2xl border border-resin-charcoal/8 overflow-hidden transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] {isSidebarOpen
                 ? 'w-full sm:w-80 opacity-100 translate-x-0 sm:relative absolute z-20'
                 : 'w-0 opacity-0 -translate-x-12 pointer-events-none absolute sm:w-0 sm:relative sm:opacity-0 sm:-translate-x-12'}"
         >
             <!-- Sidebar Header with Search & New Note -->
             <div
-                class="p-4 border-b border-resin-forest/5 bg-white/40 space-y-3"
+                class="p-4 border-b border-resin-charcoal/8 bg-resin-paper space-y-3"
             >
                 <div class="flex justify-between items-center">
-                    <h2 class="font-serif font-bold text-resin-charcoal">Archive</h2>
+                    <h2 class="font-medium text-resin-charcoal">Archive</h2>
                     <span
-                        class="text-xs font-sans text-resin-earth/60 font-medium px-2 py-1 bg-black/5 rounded-md"
+                        class="text-xs tabular-nums text-resin-muted"
                         >{notes.length} saved</span
                     >
                 </div>
@@ -335,9 +324,10 @@
                 <!-- Search Input -->
                 <input
                     type="text"
-                    placeholder="Search notes..."
+                    placeholder="Search"
+                    aria-label="Search notes"
                     bind:value={searchQuery}
-                    class="w-full px-3 py-2 rounded-lg border border-resin-forest/10 bg-white/70 text-sm text-resin-charcoal placeholder:text-resin-earth/40 focus:outline-none focus:border-resin-forest/30 focus:bg-white transition-all"
+                    class="w-full px-3 py-2 rounded-lg border border-resin-charcoal/8 bg-resin-paper text-sm text-resin-charcoal placeholder:text-resin-muted focus:outline-none focus:border-resin-amber/40 focus:bg-white transition-colors"
                 />
 
                 <!-- New Note Button -->
@@ -354,12 +344,10 @@
                 }}>
                     <button
                         type="submit"
-                        class="w-full px-3 py-2.5 rounded-lg bg-resin-forest/10 text-resin-forest font-semibold text-xs border border-resin-forest/20 hover:bg-resin-forest/15 transition-all flex items-center justify-center gap-2"
+                        class="w-full px-3 py-2 rounded-lg bg-resin-charcoal text-white font-medium text-sm hover:bg-resin-forest transition-colors flex items-center justify-center gap-2"
                     >
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
-                        </svg>
-                        New Note
+                        <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+                        New note
                     </button>
                 </form>
             </div>
@@ -367,13 +355,13 @@
             <!-- Notes List -->
             <div class="overflow-y-auto flex-1 p-2 space-y-1 custom-scrollbar">
                 {#each filteredNotes.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) as note (note.id)}
-                    {@const noteTitle = !note.title || note.title.toLowerCase().startsWith("untitled") ? (note.content ? note.content.split("\n").map((l: string) => l.trim()).find((l: string) => l && l !== "#")?.replace(/^#+\s*/, "").substring(0, 60) : "Untitled Note") : note.title}
+                    {@const noteTitle = !note.title || note.title.toLowerCase().startsWith("untitled") ? (note.content ? note.content.split("\n").map((l: string) => l.trim()).find((l: string) => l && l !== "#")?.replace(/^#+\s*/, "").substring(0, 60) : "Untitled note") : note.title}
                     {@const noteWords = (note.content || '').trim().split(/\s+/).filter((w: string) => w).length}
                     <button
-                        class="w-full text-left p-3 rounded-xl transition-all duration-200 border border-transparent {activeNote?.id ===
+                        class="w-full text-left p-3 rounded-lg transition-colors duration-150 border border-transparent {activeNote?.id ===
                         note.id
-                            ? 'bg-resin-forest/5 border-resin-forest/10 shadow-sm relative before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-resin-forest before:rounded-r-md'
-                            : 'hover:bg-black/5'}"
+                            ? 'bg-resin-raised border-resin-charcoal/8'
+                            : 'hover:bg-resin-raised/60'}"
                         onclick={() => {
                             if (window.innerWidth < 640) isSidebarOpen = false;
                             onSelectNote(note);
@@ -381,23 +369,23 @@
                     >
                         <div class="flex items-center justify-between gap-2 mb-1">
                             <h3
-                                class="font-semibold text-sm text-resin-charcoal truncate flex-1"
+                                class="font-medium text-sm text-resin-charcoal truncate flex-1"
                             >
                                 {noteTitle}
                             </h3>
                             {#if note.status === 'scheduled'}
-                                <span class="text-[8px] font-bold text-white px-1.5 py-0.5 rounded bg-resin-amber flex-shrink-0">
-                                    ACTIVE
+                                <span class="flex flex-shrink-0 items-center gap-1.5 text-xs text-resin-secondary">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-resin-amber" aria-hidden="true"></span>Active
                                 </span>
                             {:else if note.status === 'canceled'}
-                                <span class="text-[8px] font-bold text-red-600 px-1.5 py-0.5 rounded bg-red-300/30 flex-shrink-0">
-                                    ✕
+                                <span class="flex flex-shrink-0 items-center gap-1.5 text-xs text-resin-error">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-resin-error/60" aria-hidden="true"></span>Canceled
                                 </span>
                             {/if}
                         </div>
                         <div class="flex justify-between items-center mt-1">
                             <p
-                                class="text-xs text-resin-earth/70 truncate mr-2 flex-1"
+                                class="text-xs text-resin-muted truncate mr-2 flex-1"
                             >
                                 {note.content
                                     ? note.content.substring(0, 40)
@@ -406,7 +394,7 @@
                         </div>
                         <div class="mt-2 text-right">
                             <span
-                                class="text-[10px] text-resin-earth/40 font-medium bg-resin-earth/5 px-2 py-0.5 rounded"
+                                class="text-xs text-resin-muted"
                             >
                                 {formatTimeSince(new Date(note.updated_at || note.created_at))}
                             </span>
@@ -415,23 +403,12 @@
                 {/each}
                 {#if notes.length === 0}
                     <div
-                        class="flex flex-col items-center justify-center h-full text-center p-6 text-resin-earth/50"
+                        class="flex flex-col items-center justify-center h-full text-center p-6 text-resin-muted"
                     >
-                        <svg
-                            class="w-12 h-12 mb-3 opacity-50"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            ><path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="1.5"
-                                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-                            /></svg
-                        >
-                        <p class="text-sm">Empty archive.</p>
+                        <Archive size={18} strokeWidth={1.5} class="mb-3" />
+                        <p class="text-sm">No saved notes</p>
                         <p class="text-xs mt-1">
-                            Start typing to build a library.
+                            Start typing to save your first note
                         </p>
                     </div>
                 {/if}
@@ -440,33 +417,21 @@
             <!-- Sync Prompt -->
             {#if profile && !profile.sync_notes}
                 <div
-                    class="mt-auto p-4 border-t border-resin-forest/5 bg-gradient-to-tr from-resin-ember/10 to-transparent"
+                    class="mt-auto p-4 border-t border-resin-charcoal/8"
                 >
                     <a
                         href="/account"
-                        class="block w-full text-left bg-white/60 hover:bg-white p-3 rounded-xl border border-resin-forest/10 shadow-sm transition-all group"
+                        class="block w-full text-left bg-resin-paper hover:bg-resin-raised p-3 rounded-lg border border-resin-charcoal/8 transition-colors group"
                     >
                         <div class="flex items-center justify-between mb-1">
                             <span
-                                class="text-xs font-bold text-resin-amber tracking-wider uppercase"
-                                >Sync Disabled</span
+                                class="text-xs font-medium text-resin-charcoal"
+                                >Sync is off</span
                             >
-                            <svg
-                                class="w-4 h-4 text-resin-earth/50 group-hover:text-resin-amber transition-colors"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                                ><path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M13 5l7 7-7 7M5 5l7 7-7 7"
-                                ></path></svg
-                            >
+                            <ChevronRight size={16} strokeWidth={1.5} class="text-resin-muted group-hover:text-resin-charcoal transition-colors" />
                         </div>
-                        <p class="text-[11px] text-resin-earth/80">
-                            Connect to the Resin app to read & write notes
-                            securely anywhere.
+                        <p class="text-xs text-resin-secondary">
+                            Connect the Resin app to read and write these notes on any device.
                         </p>
                     </a>
                 </div>
@@ -475,13 +440,13 @@
 
         <!-- Editor Block -->
         <div
-            class="flex-1 flex flex-col w-full bg-white/60 backdrop-blur-md rounded-lg shadow-premium relative group transition-all duration-300 min-w-0 {isSidebarOpen
+            class="flex-1 flex flex-col w-full bg-resin-paper rounded-2xl border border-resin-charcoal/8 overflow-hidden relative group min-w-0 {isSidebarOpen
                 ? 'hidden sm:flex'
                 : 'flex'}"
         >
             <!-- Editor Header: Mobile Back Button + Title + Action Buttons -->
             <div
-                class="flex-shrink-0 px-4 sm:px-8 py-3 border-b border-resin-forest/5 bg-white/40 h-fit min-h-[60px]"
+                class="flex-shrink-0 px-4 sm:px-8 py-3 border-b border-resin-charcoal/8 bg-resin-paper h-fit min-h-16"
             >
                 <div class="flex items-center justify-between gap-3 h-full">
                     <!-- Mobile Back Button -->
@@ -491,33 +456,22 @@
                             isSidebarOpen = true;
                             onBack();
                         }}
-                        class="sm:hidden flex items-center text-resin-earth/70 hover:text-resin-charcoal font-medium text-sm transition-colors shrink-0"
+                        class="sm:hidden flex items-center text-resin-muted hover:text-resin-charcoal font-medium text-sm transition-colors shrink-0"
                     >
-                        <svg
-                            class="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            ><path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M15 19l-7-7 7-7"
-                            ></path></svg
-                        >
+                        <ChevronLeft size={18} strokeWidth={1.5} />
                     </button>
 
                     <!-- Title Input -->
                     <input
                         type="text"
-                        placeholder="Untitled Note"
+                        placeholder="Untitled note"
                         bind:value={activeTitle}
                         oninput={() => {
                             // Trigger autosave when title is typed, even if note is 'mock'
                             // note: content is passed to preserve it while title is being edited
                             autoSave(activeNote?.content || "");
                         }}
-                        class="flex-1 text-lg sm:text-xl font-serif font-bold text-resin-charcoal bg-transparent focus:outline-none placeholder:text-resin-earth/30 min-w-0 line-clamp-2 overflow-hidden"
+                        class="flex-1 text-lg sm:text-xl font-medium text-resin-charcoal bg-transparent focus:outline-none placeholder:text-resin-muted min-w-0 line-clamp-2 overflow-hidden"
                     />
 
                     <!-- Action Buttons (Compact) -->
@@ -533,7 +487,7 @@
                                         if (result.type === "success") {
                                             showToast("Plan canceled");
                                         } else if (result.type === "failure") {
-                                            showToast(result.data?.error || "Failed to cancel.");
+                                            showToast(result.data?.error || "Could not cancel the plan");
                                         }
                                     };
                                 }}
@@ -541,8 +495,8 @@
                                 <input type="hidden" name="id" value={activeNote?.id} />
                                 <button
                                     type="submit"
-                                    class="px-3 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-red-400 text-white hover:opacity-90 transition-all whitespace-nowrap"
-                                    title="Cancel Plan"
+                                    class="px-3 py-1.5 rounded-lg font-medium text-xs sm:text-sm border border-resin-charcoal/8 text-resin-secondary hover:bg-resin-raised transition-colors whitespace-nowrap"
+                                    title="Cancel plan"
                                 >
                                     Cancel
                                 </button>
@@ -565,19 +519,20 @@
                                         deleteFormRef = deleteScheduledFormRef;
                                         showDeleteModal = true;
                                     }}
-                                    class="px-2.5 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition-all"
+                                    class="px-2 py-1.5 rounded-lg text-resin-muted hover:text-resin-error hover:bg-resin-error/8 border border-resin-charcoal/8 transition-colors"
                                     title="Delete"
+                                    aria-label="Delete"
                                 >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    <Trash2 size={16} strokeWidth={1.5} />
                                 </button>
                             </form>
                         {:else if activeNote?.status === 'completed'}
-                            <div class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-resin-forest/10 text-resin-forest whitespace-nowrap">
-                                ✓ Completed
+                            <div class="flex items-center gap-1.5 px-2 py-1.5 text-xs sm:text-sm text-resin-forest whitespace-nowrap">
+                                <Check size={16} strokeWidth={1.5} aria-hidden="true" /> Completed
                             </div>
                         {:else if activeNote?.status === 'canceled'}
-                            <div class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-red-300/20 text-red-600 whitespace-nowrap">
-                                ✕ Canceled
+                            <div class="flex items-center gap-1.5 px-2 py-1.5 text-xs sm:text-sm text-resin-error whitespace-nowrap">
+                                <X size={16} strokeWidth={1.5} aria-hidden="true" /> Canceled
                             </div>
                         {:else}
                             <!-- Draft: Save, Activate & Delete -->
@@ -597,22 +552,22 @@
                                             }
                                             const now = Date.now();
                                             if (result.data.isNew && now - lastRewardTime > 60000) {
-                                                showToast("⭐ Earned +1 Stone for saving!");
+                                                showToast("Saved. You earned 1 stone");
                                                 lastRewardTime = now;
                                                 localStorage.setItem('recentReward', JSON.stringify({
-                                                    text: 'Earned +1 Stone for saving!',
-                                                    icon: '⭐',
+                                                    text: 'You earned 1 stone for saving',
+                                                    icon: 'stone',
                                                     timestamp: now
                                                 }));
                                             } else if (!result.data.isNew) {
-                                                showToast("Note saved!");
+                                                showToast("Note saved");
                                             }
                                             onSaveSuccess({
                                                 note: (result as any).data.note,
                                                 isNew: (result as any).data.isNew,
                                             });
                                         } else {
-                                            showToast((result as any).data?.error || "Failed to save note.");
+                                            showToast((result as any).data?.error || "Could not save the note");
                                         }
                                     };
                                 }}
@@ -622,9 +577,9 @@
                                 <input type="hidden" name="title" value={activeTitle} />
                                 <button
                                     type="submit"
-                                    class="px-3 py-1.5 rounded-lg font-semibold text-xs sm:text-sm border border-[#2B4634]/30 text-[#2B4634] bg-[#2B4634]/5 hover:bg-[#2B4634]/15 transition-all disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                                    class="px-3 py-1.5 rounded-lg font-medium text-xs sm:text-sm border border-resin-charcoal/8 text-resin-charcoal bg-resin-paper hover:bg-resin-raised transition-colors disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                                     disabled={!(activeNote?.content || "").trim()}
-                                    title="Save Note"
+                                    title="Save note"
                                 >
                                     Save
                                 </button>
@@ -637,7 +592,7 @@
                                     // Generate temp session ID and navigate IMMEDIATELY
                                     const tempSessionId = 'temp_' + crypto.randomUUID();
                                     isActivating = true;
-                                    activatingNoteTitle = activeTitle || 'Your Plan';
+                                    activatingNoteTitle = activeTitle || 'Your plan';
 
                                     // Navigate immediately before server responds
                                     goto(`/amber?scheduling=${tempSessionId}`, { replaceState: true });
@@ -647,20 +602,20 @@
                                             const realSessionId = (result as any).data?.sessionId;
                                             const now = Date.now();
                                             localStorage.setItem('recentReward', JSON.stringify({
-                                                text: 'Plan activated! DeepSeek generating...',
-                                                icon: '🚀',
+                                                text: 'Plan activated. Writing your schedule…',
+                                                icon: 'plan',
                                                 timestamp: now
                                             }));
                                             // Replace temp ID with real session ID in URL
                                             if (realSessionId) {
                                                 history.replaceState({}, '', `/amber?scheduling=${realSessionId}`);
-                                                showToast("Plan created! DeepSeek is generating your schedule...");
+                                                showToast("Plan created. Writing your schedule…");
                                             }
                                             // Keep modal visible while AI is working
                                             // It will be dismissed when the note's tasks are populated
                                         } else {
                                             const resultData = (result as any).data;
-                                            activationError = resultData?.error || "Failed to activate.";
+                                            activationError = resultData?.error || "Could not activate the plan";
                                             showToast(activationError);
                                             isActivating = false;
                                             // Pro-required is an intentional product boundary, not a broken plan.
@@ -678,11 +633,11 @@
                                 <input type="hidden" name="timezone" value={browserTimezone} />
                                 <button
                                     type="submit"
-                                    class="px-3 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-[#2B4634] text-white hover:opacity-90 transition-all disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-1"
+                                    class="px-3 py-1.5 rounded-lg font-medium text-xs sm:text-sm bg-resin-forest text-white hover:bg-resin-charcoal transition-colors disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-1"
                                     disabled={!(activeNote?.content || "").trim()}
                                     title="Activate"
                                 >
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                    <Play size={16} strokeWidth={1.5} aria-hidden="true" />
                                     <span class="hidden sm:inline">Activate</span>
                                 </button>
                             </form>
@@ -704,10 +659,11 @@
                                         deleteFormRef = deleteDraftFormRef;
                                         showDeleteModal = true;
                                     }}
-                                    class="px-2.5 py-1.5 rounded-lg font-semibold text-xs sm:text-sm bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition-all"
+                                    class="px-2 py-1.5 rounded-lg text-resin-muted hover:text-resin-error hover:bg-resin-error/8 border border-resin-charcoal/8 transition-colors"
                                     title="Delete"
+                                    aria-label="Delete"
                                 >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    <Trash2 size={16} strokeWidth={1.5} />
                                 </button>
                             </form>
                         {/if}
@@ -722,7 +678,7 @@
                 "Dump your chaotic thoughts, code snippets, and scattered ideas here..."
                     ? ""
                     : activeNote?.content}
-                placeholder="What's on your mind? Start a note, a plan, anything..."
+                placeholder="Start a note or a plan"
                 oninput={(newVal) => {
                     updateActiveNoteContent(newVal);
                     autoSave(newVal);
@@ -732,14 +688,14 @@
 
             <!-- Automation Commands Section -->
             {#if parsedCommands.hasCommands}
-                <div class="px-6 sm:px-10 py-4 border-t border-blue-100">
+                <div class="px-6 sm:px-10 py-4 border-t border-resin-charcoal/8">
                     <CommandPalette commands={parsedCommands.commands} />
                 </div>
             {/if}
 
             <!-- Connected Notes Section -->
             {#if activeNote?.id && connections[activeNote.id]}
-                <div class="px-6 sm:px-10 py-4 bg-white/20">
+                <div class="px-6 sm:px-10 py-4 border-t border-resin-charcoal/8">
                     <ConnectedNotesSection
                         outgoing={connections[activeNote.id]?.outgoing || []}
                         incoming={connections[activeNote.id]?.incoming || []}
@@ -750,7 +706,7 @@
 
             <!-- Status Bar -->
             <div
-                class="flex-shrink-0 px-4 sm:px-8 py-3 border-t border-resin-forest/5 bg-white/30 flex items-center justify-between text-xs text-resin-earth/60 font-mono"
+                class="flex-shrink-0 px-4 sm:px-8 py-3 border-t border-resin-charcoal/8 bg-resin-paper flex items-center justify-between text-xs text-resin-muted font-mono tabular-nums"
             >
                 <div class="flex items-center gap-4">
                     <span>{wordCount} words</span>
@@ -759,34 +715,30 @@
                 </div>
                 <div class="text-right">
                     {#if isSaving}
-                        <span class="text-resin-amber font-semibold">Saving...</span>
+                        <span class="text-resin-secondary">Saving…</span>
                     {:else if lastSaved}
                         <span>Last saved {formatTimeSince(lastSaved)}</span>
                     {:else}
-                        <span class="text-resin-earth/40">Unsaved</span>
+                        <span class="text-resin-muted">Unsaved</span>
                     {/if}
                 </div>
             </div>
             <!-- Activation error banner (below status bar) -->
             {#if activationError && activeNote?.status !== 'scheduled' && activeNote?.status !== 'completed' && activeNote?.status !== 'canceled'}
-                <div class="px-6 sm:px-10 py-3 bg-red-50 border-t border-red-200">
+                <div class="px-6 sm:px-10 py-3 bg-resin-error/8 border-t border-resin-error/20">
                     <div class="flex gap-3 items-start">
-                        <svg class="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
-                        </svg>
+                        <AlertCircle size={18} strokeWidth={1.5} class="text-resin-error flex-shrink-0 mt-0.5" />
                         <div class="flex-1 min-w-0">
-                            <h3 class="text-sm font-semibold text-red-900">Scheduling Failed</h3>
-                            <p class="text-sm text-red-700 mt-0.5 break-words">{activationError}</p>
+                            <h3 class="text-sm font-medium text-resin-error">Scheduling failed</h3>
+                            <p class="text-sm text-resin-error mt-0.5 break-words">{activationError}</p>
                         </div>
                         <button
                             type="button"
                             onclick={() => activationError = null}
-                            class="text-red-400 hover:text-red-600 transition-colors flex-shrink-0 mt-0.5"
+                            class="text-resin-error hover:text-resin-charcoal transition-colors flex-shrink-0 mt-0.5"
                             aria-label="Dismiss error"
                         >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
+                            <X size={16} strokeWidth={1.5} />
                         </button>
                     </div>
                     <div class="flex gap-2 mt-3">
@@ -801,7 +753,7 @@
                                         await goto(`/amber?scheduling=${sessionId}`);
                                     }
                                 } else {
-                                    activationError = ((result as any).data?.error || (result as any).error?.message || "Retry failed.") as string;
+                                    activationError = ((result as any).data?.error || (result as any).error?.message || "Retry failed") as string;
                                 }
                             };
                         }}>
@@ -811,14 +763,14 @@
                             <button
                                 type="submit"
                                 disabled={isRetryingActivation}
-                                class="flex-1 px-3 py-1.5 bg-red-600 text-white text-sm font-semibold rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
+                                class="flex-1 px-3 py-1.5 bg-resin-error text-white text-sm font-medium rounded-lg hover:bg-[#9A3B32] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
                             >
                                 {#if isRetryingActivation}
                                     <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                     </svg>
-                                    Retrying...
+                                    Retrying…
                                 {:else}
                                     Retry
                                 {/if}
@@ -827,7 +779,7 @@
                         <button
                             type="button"
                             onclick={() => activationError = null}
-                            class="px-3 py-1.5 bg-red-100 text-red-700 text-sm font-semibold rounded-md hover:bg-red-200 transition-colors"
+                            class="px-3 py-1.5 bg-resin-error/8 text-resin-error text-sm font-medium rounded-lg hover:bg-resin-error/12 transition-colors"
                         >
                             Dismiss
                         </button>
@@ -840,18 +792,18 @@
 
 <!-- Working Modal - shows while AI is scheduling the plan -->
 {#if isActivating}
-    <div class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
-        <div class="bg-white rounded-lg shadow-2xl p-8 max-w-sm w-full mx-4 text-center space-y-4">
+    <div class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-50">
+        <div class="bg-resin-paper border border-resin-charcoal/8 rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] p-6 max-w-sm w-full mx-4 text-center space-y-4">
             <div class="flex justify-center">
-                <svg class="animate-spin h-12 w-12 text-[#2B4634]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <svg class="animate-spin h-6 w-6 text-resin-amber" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
             </div>
             <div>
-                <h2 class="text-xl font-bold text-[#2B4634] mb-2">{activatingNoteTitle}</h2>
-                <p class="text-sm text-resin-earth/70">DeepSeek is generating your schedule...</p>
-                <p class="text-xs text-resin-earth/50 mt-2">This may take a moment. You can close this window.</p>
+                <h2 class="text-xl font-medium text-resin-charcoal mb-2">{activatingNoteTitle}</h2>
+                <p class="text-sm text-resin-secondary">Writing your schedule…</p>
+                <p class="text-xs text-resin-muted mt-2">This can take a moment. You can close this window.</p>
             </div>
         </div>
     </div>
@@ -860,7 +812,7 @@
 <!-- Delete confirmation modal -->
 <ConfirmDeleteModal
     isOpen={showDeleteModal}
-    title="Delete This Note?"
+    title="Delete this note?"
     message="Deleting this note will permanently remove it. This action cannot be undone."
     onConfirm={() => {
         showDeleteModal = false;
@@ -872,7 +824,7 @@
 <!-- Share Modal -->
 {#if showShareModal}
     <div
-        class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50"
+        class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-50"
         onclick={() => showShareModal = false}
         onkeydown={(e) => e.key === 'Escape' && (showShareModal = false)}
         role="button"
@@ -880,15 +832,15 @@
         aria-label="Close modal"
     >
         <div
-            class="bg-white rounded-lg shadow-2xl p-6 max-w-sm w-full mx-4"
+            class="bg-resin-paper border border-resin-charcoal/8 rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] p-6 max-w-sm w-full mx-4"
             onclick={(e) => e.stopPropagation()}
             onkeydown={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             tabindex="0"
         >
-            <h3 class="text-lg font-bold text-resin-charcoal mb-4">Share Note</h3>
-            <p class="text-sm text-resin-earth/60 mb-4">
+            <h3 class="text-lg font-medium text-resin-charcoal mb-4">Share note</h3>
+            <p class="text-sm text-resin-muted mb-4">
                 Share this note with a friend for collaborative editing.
             </p>
 
@@ -896,15 +848,15 @@
                 {#each friends as friend (friend.id)}
                     <form method="POST" action="/notes?/shareNote" use:enhance={() => {
                         showShareModal = false;
-                        showToast('Note shared!');
+                        showToast('Note shared');
                     }}>
                         <input type="hidden" name="note_id" value={activeNote.id} />
                         <input type="hidden" name="shared_with_id" value={friend.id} />
                         <button
                             type="submit"
-                            class="w-full text-left px-4 py-3 rounded-lg hover:bg-resin-forest/10 transition-all border border-resin-earth/10 text-resin-charcoal font-medium"
+                            class="w-full text-left px-4 py-3 rounded-lg hover:bg-resin-raised transition-colors border border-resin-charcoal/8 text-resin-charcoal font-medium"
                         >
-                            Share with Friend
+                            Share with friend
                         </button>
                     </form>
                 {/each}
@@ -912,7 +864,7 @@
 
             <button
                 onclick={() => showShareModal = false}
-                class="w-full px-4 py-2 rounded-lg border border-resin-earth/20 text-resin-charcoal font-medium hover:bg-black/5 transition-all"
+                class="w-full px-4 py-2 rounded-lg border border-resin-charcoal/8 text-resin-charcoal font-medium hover:bg-resin-raised transition-colors"
             >
                 Close
             </button>

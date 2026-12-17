@@ -1,10 +1,5 @@
 <script lang="ts">
-    import { fly } from "svelte/transition";
-    import { onMount } from "svelte";
     import { Layout, Smartphone, RefreshCw, Brain, Calendar, Cloud, FileText, ListChecks, CalendarCheck, LockKeyhole, ShieldCheck } from "lucide-svelte";
-
-    let visible = false;
-    onMount(() => { visible = true; });
 
     const steps = [
         { icon: FileText, title: 'You write it down', desc: 'Type the thing on your mind. No structure needed.' },
@@ -26,72 +21,74 @@
 <svelte:head><title>How Resin works | Resin</title></svelte:head>
 
 <main class="arch-page">
-    <div class="max-w-5xl mx-auto space-y-32">
-        <section class="text-center">
-            {#if visible}
-                <div in:fly={{ y: 24, duration: 700 }}>
-                    <h1>What's under the hood.</h1>
-                    <p class="lede">A quick look at how Resin turns a messy thought into a plan you actually start — and how we keep your stuff private.</p>
-                </div>
-            {/if}
+    <div class="arch-inner">
+        <section class="arch-hero animate-fade-in">
+            <h1>What's under the hood</h1>
+            <p class="lede">A quick look at how Resin turns a messy thought into a plan you actually start, and how we keep your stuff private.</p>
         </section>
 
-        <section class="space-y-12">
-            <div class="text-center"><h2>How a note becomes done</h2><p class="sub">Four simple steps.</p></div>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <section class="arch-section">
+            <div class="section-head"><h2>How a note becomes done</h2><p class="sub">Four simple steps</p></div>
+            <div class="steps-grid">
                 {#each steps as step, i}
                     {@const Icon = step.icon}
-                    {#if visible}
-                        <div in:fly={{ y: 24, delay: 150 + i * 120, duration: 700 }} class="arch-card text-center">
-                            <div class="arch-ico"><Icon size={24} /></div>
-                            <div class="step-num">Step {i + 1}</div>
-                            <h3>{step.title}</h3>
-                            <p>{step.desc}</p>
-                        </div>
-                    {/if}
+                    <div class="arch-card">
+                        <div class="card-top"><Icon size={18} strokeWidth={1.5} /><span class="step-num">{i + 1}</span></div>
+                        <h3>{step.title}</h3>
+                        <p>{step.desc}</p>
+                    </div>
                 {/each}
             </div>
         </section>
 
-        <section class="space-y-12">
-            <div class="text-center"><h2>What Resin is built with</h2><p class="sub">Simple, steady pieces that work together.</p></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {#each stack as tech, i}
+        <section class="arch-section">
+            <div class="section-head"><h2>What Resin is built with</h2><p class="sub">Simple, steady pieces that work together</p></div>
+            <div class="stack-grid">
+                {#each stack as tech}
                     {@const Icon = tech.icon}
-                    {#if visible}
-                        <div in:fly={{ y: 20, delay: 150 + i * 100, duration: 700 }} class="arch-card">
-                            <div class="arch-ico"><Icon size={22} /></div>
-                            <h3>{tech.name}</h3>
-                            <p>{tech.desc}</p>
-                        </div>
-                    {/if}
+                    <div class="arch-card">
+                        <div class="card-top"><Icon size={18} strokeWidth={1.5} /></div>
+                        <h3>{tech.name}</h3>
+                        <p>{tech.desc}</p>
+                    </div>
                 {/each}
             </div>
         </section>
 
-        <section class="privacy-block text-center">
-            <div class="w-16 h-16 rounded-full mx-auto flex items-center justify-center"><LockKeyhole size={28} /></div>
+        <section class="privacy-block">
+            <LockKeyhole size={20} strokeWidth={1.5} />
             <h2>Your privacy comes first</h2>
             <p>Your iOS Screen Time selections stay on your device. If you enable sync, Resin stores the notes, focus timing, and Chrome blocklist domains needed to keep your devices in agreement. Resin never stores the pages you visit, form data, passwords, or browsing history.</p>
-            <a href="/privacy">Read the privacy policy →</a>
+            <a href="/privacy">Read the privacy policy</a>
         </section>
     </div>
 </main>
 
 <style>
-    .arch-page{min-height:100vh;padding:150px 24px 120px;background:#f3eee6;color:#25231f;font-family:'Inter','DM Sans',system-ui,sans-serif}
-    .arch-page h1,.arch-page h2,.arch-page h3{font-family:'Manrope','Inter',system-ui,sans-serif!important;font-weight:800!important;letter-spacing:-.035em}
-    .arch-page h1{font-size:clamp(48px,6.5vw,84px);line-height:.98}
-    .arch-page .lede{max-width:640px;margin:22px auto 0;color:#6f665d;font-size:clamp(16px,1.6vw,19px);line-height:1.65}
-    .arch-page h2{font-size:clamp(32px,3.8vw,48px)}.arch-page .sub{margin-top:12px;color:#817568;font-size:15px}
-    .arch-card{padding:30px;border:1px solid rgba(37,35,31,.1);border-radius:20px;background:rgba(255,253,248,.72);box-shadow:0 12px 30px rgba(61,46,31,.06)}
-    .arch-ico{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:#365744;background:rgba(54,87,68,.1);margin-bottom:18px}
-    .text-center .arch-ico{margin-left:auto;margin-right:auto}
-    .step-num{color:#c98042;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-    .arch-card h3{margin-top:8px;font-size:20px}.arch-card p{margin-top:10px;color:#6f665d;font-size:13px;line-height:1.65}
-    .privacy-block{max-width:760px;margin:0 auto;padding:64px 40px;border-radius:26px;color:#fff;background:#2d493a}
-    .privacy-block .w-16{background:rgba(255,255,255,.1);color:#e4aa69}
-    .privacy-block h2{margin-top:22px;color:#fff}.privacy-block p{max-width:560px;margin:16px auto 0;color:rgba(255,255,255,.72);font-size:15px;line-height:1.7}
-    .privacy-block a{display:inline-block;margin-top:26px;color:#f0b773;text-decoration:none;font-size:14px;font-weight:800}
-    @media(max-width:520px){.arch-page{padding:120px 18px 80px}.privacy-block{padding:44px 24px}}
+    .arch-page{--ink:#25231f;--secondary:#5e554a;--muted:#7b7266;--line:rgba(37,35,31,.08);--paper:#fdfbf7;--raised:#efe9df;--forest:#365744;min-height:100vh;padding:160px 24px 128px!important;color:var(--ink)}
+    .arch-page h1,.arch-page h2,.arch-page h3,.arch-page p{margin:0}
+    .arch-page h1,.arch-page h2{font-family:'DM Serif Display',ui-serif,serif!important;font-weight:400;letter-spacing:-.02em;line-height:1.06}
+    .arch-inner{max-width:1024px;margin:0 auto}
+    .arch-hero{text-align:center}
+    .arch-page h1{font-size:clamp(44px,5.6vw,72px)}
+    .arch-page .lede{max-width:36rem;margin:24px auto 0;color:var(--secondary);font-size:18px;line-height:1.6}
+    .arch-section{margin-top:112px}
+    .section-head{text-align:center}
+    .arch-page h2{font-size:clamp(32px,3.6vw,44px)}
+    .arch-page .sub{margin-top:12px;color:var(--muted);font-size:15px}
+    .steps-grid{margin-top:40px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+    .stack-grid{margin-top:40px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .arch-card{padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+    .card-top{display:flex;align-items:center;justify-content:space-between;color:var(--secondary)}
+    .step-num{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+    .arch-card h3{margin-top:20px;font-size:17px;font-weight:500;letter-spacing:0}
+    .arch-card p{margin-top:8px;color:var(--secondary);font-size:14px;line-height:1.6}
+    .privacy-block{max-width:760px;margin:112px auto 0;padding:56px 40px;border-radius:16px;color:#fff;background:var(--forest);text-align:center}
+    .privacy-block > :global(svg){color:rgba(255,255,255,.76)}
+    .privacy-block h2{margin-top:16px;color:#fff}
+    .privacy-block p{max-width:560px;margin:16px auto 0;color:rgba(255,255,255,.8);font-size:15px;line-height:1.65}
+    .privacy-block a{min-height:44px;margin-top:24px;padding:0 16px;border-radius:10px;display:inline-flex;align-items:center;color:var(--ink);background:var(--paper);text-decoration:none;font-size:14px;font-weight:500;transition:background-color .15s cubic-bezier(0.22,1,0.36,1)}
+    .privacy-block a:hover{background:var(--raised)}
+    @media(max-width:900px){.steps-grid{grid-template-columns:1fr 1fr}.stack-grid{grid-template-columns:1fr 1fr}}
+    @media(max-width:560px){.arch-page{padding:112px 16px 80px!important}.steps-grid,.stack-grid{grid-template-columns:1fr}.arch-section{margin-top:80px}.privacy-block{margin-top:80px;padding:40px 24px}}
 </style>

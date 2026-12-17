@@ -16,7 +16,7 @@
 
 	let cancelButton = $state<HTMLButtonElement | null>(null);
 
-	// Move focus to the safe "Keep It" action when the dialog opens.
+	// Move focus to the safe "Keep it" action when the dialog opens.
 	$effect(() => {
 		if (isOpen && cancelButton) cancelButton.focus();
 	});
@@ -30,10 +30,10 @@
 
 {#if isOpen}
 	<div
-		class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4"
+		class="fixed inset-0 bg-[rgba(37,35,31,0.32)] flex items-center justify-center p-4"
 		style="z-index: var(--z-modal, 100);"
 		use:scrollLock={isOpen}
-		transition:fade={{ duration: 200 }}
+		transition:fade={{ duration: 160 }}
 		onmousedown={(e) => {
 			if (e.target === e.currentTarget && !isLoading) onCancel();
 		}}
@@ -43,38 +43,38 @@
             tabindex="-1"
 	>
 		<div
-			class="bg-resin-bg rounded-lg shadow-xl max-w-sm w-full border border-resin-forest/10 overflow-hidden"
-			transition:fade={{ duration: 200 }}
+			class="bg-[#FDFBF7] rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] max-w-sm w-full border border-[rgba(37,35,31,0.08)] overflow-hidden"
+			transition:fade={{ duration: 160 }}
 		>
 			<!-- Header -->
-			<div class="px-6 py-6 border-b border-resin-earth/10 bg-gradient-to-r from-resin-forest/5 to-resin-amber/5">
-				<h2 id="confirm-delete-title" class="text-lg font-bold text-resin-charcoal">{title}</h2>
+			<div class="px-6 pt-6">
+				<h2 id="confirm-delete-title" class="text-lg font-medium text-resin-charcoal">{title}</h2>
 			</div>
 
 			<!-- Content -->
-			<div class="px-6 py-6">
-				<p class="text-sm text-resin-earth/70 leading-relaxed">{message}</p>
+			<div class="px-6 pt-2 pb-6">
+				<p class="text-sm text-[#5E554A] leading-relaxed">{message}</p>
 				{#if error}
-					<p class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+					<p class="mt-4 rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]" role="alert">
 						{error}
 					</p>
 				{/if}
 			</div>
 
 			<!-- Actions -->
-			<div class="px-6 py-4 bg-white/40 flex gap-3">
+			<div class="px-6 py-4 border-t border-[rgba(37,35,31,0.08)] flex gap-2">
 				<button
 					bind:this={cancelButton}
 					onclick={onCancel}
 					disabled={isLoading}
-					class="flex-1 px-4 py-2 rounded-lg font-bold text-sm text-resin-forest bg-white hover:bg-white/80 border border-resin-forest/20 transition-all disabled:opacity-50"
+					class="flex-1 h-10 px-4 rounded-[10px] font-medium text-sm text-resin-charcoal bg-[#EFE9DF]/60 hover:bg-[#EFE9DF] border border-[rgba(37,35,31,0.08)] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:opacity-50"
 				>
-					Keep It
+					Keep it
 				</button>
 				<button
 					onclick={onConfirm}
 					disabled={isLoading}
-					class="flex-1 px-4 py-2 rounded-lg font-bold text-sm text-white bg-red-600 hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+					class="flex-1 h-10 px-4 rounded-[10px] font-medium text-sm text-white bg-[#B4473C] hover:bg-[#9C3B31] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:opacity-50 flex items-center justify-center gap-2"
 				>
 					{#if isLoading}
 						<div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>

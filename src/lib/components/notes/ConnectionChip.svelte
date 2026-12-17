@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronRight } from 'lucide-svelte';
+	import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-svelte';
 
 	interface Props {
 		noteId: string;
@@ -20,60 +20,31 @@
 		contradicts: 'Contradicts'
 	};
 
-	const connectionColors: Record<string, { bg: string; text: string; border: string }> = {
-		relates_to: {
-			bg: 'bg-resin-forest/5',
-			text: 'text-resin-forest',
-			border: 'border-resin-forest/20'
-		},
-		blocks: {
-			bg: 'bg-red-50',
-			text: 'text-red-600',
-			border: 'border-red-200'
-		},
-		supports: {
-			bg: 'bg-green-50',
-			text: 'text-green-600',
-			border: 'border-green-200'
-		},
-		depends_on: {
-			bg: 'bg-amber-50',
-			text: 'text-amber-600',
-			border: 'border-amber-200'
-		},
-		references: {
-			bg: 'bg-blue-50',
-			text: 'text-blue-600',
-			border: 'border-blue-200'
-		},
-		contradicts: {
-			bg: 'bg-purple-50',
-			text: 'text-purple-600',
-			border: 'border-purple-200'
-		}
+	// One neutral chip; the connection type is a small status dot.
+	const connectionDots: Record<string, string> = {
+		relates_to: 'bg-resin-earth/60',
+		blocks: 'bg-resin-error',
+		supports: 'bg-resin-forest',
+		depends_on: 'bg-resin-amber',
+		references: 'bg-resin-charcoal/40',
+		contradicts: 'bg-resin-amber-ink'
 	};
 
-	const colors = $derived(connectionColors[connectionType] || connectionColors.relates_to);
+	const dot = $derived(connectionDots[connectionType] || connectionDots.relates_to);
 	const label = $derived(connectionLabels[connectionType] || connectionType);
-	const direction = $derived(isOutgoing ? '→' : '←');
 </script>
 
 <button
-	class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold {colors.bg} {colors.text} border {colors.border} transition-all hover:shadow-md hover:scale-105 active:scale-95"
+	class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-resin-charcoal/8 bg-resin-paper px-3 py-1.5 text-xs font-medium text-resin-charcoal transition-[background-color,transform] hover:bg-resin-raised active:scale-[0.98]"
 	onclick={onClick}
 	title={`${label}: ${noteTitle}`}
 >
-	<span class="opacity-60">{direction}</span>
-	<span class="truncate max-w-xs">{noteTitle}</span>
-	<ChevronRight class="w-3 h-3 opacity-60" />
+	<span class="h-1.5 w-1.5 shrink-0 rounded-full {dot}" aria-hidden="true"></span>
+	{#if isOutgoing}
+		<ArrowRight size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" />
+	{:else}
+		<ArrowLeft size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" />
+	{/if}
+	<span class="max-w-xs truncate">{noteTitle}</span>
+	<ChevronRight size={16} strokeWidth={1.5} class="text-resin-muted" aria-hidden="true" />
 </button>
-
-<style>
-	button {
-		cursor: pointer;
-	}
-
-	button:hover {
-		transform: translateY(-1px);
-	}
-</style>

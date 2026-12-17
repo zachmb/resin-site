@@ -163,34 +163,34 @@
 
 <div class="space-y-4">
     <div class="flex items-center justify-between">
-        <h3 class="font-bold text-resin-charcoal flex items-center gap-2">
-            <Play size={16} class="text-resin-forest" />
-            Group Focus Sessions
+        <h3 class="font-medium text-resin-charcoal flex items-center gap-2">
+            <Play size={16} strokeWidth={1.5} class="text-resin-muted" />
+            Group focus sessions
         </h3>
         <button
             onclick={() => (showCreateForm = !showCreateForm)}
-            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-resin-forest rounded-lg hover:bg-resin-forest/90 transition-colors"
+            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-resin-charcoal rounded-lg hover:bg-resin-forest transition-colors"
         >
-            <Plus size={14} /> New Session
+            <Plus size={16} strokeWidth={1.5} /> New session
         </button>
     </div>
 
     {#if showCreateForm}
-        <div class="p-4 bg-resin-forest/5 rounded-lg border border-resin-forest/20 space-y-3">
+        <div class="p-4 bg-resin-paper rounded-xl border border-resin-charcoal/8 space-y-3">
             <input
                 type="text"
-                placeholder="Session title (e.g., Evening Focus)"
+                placeholder="Session title"
                 bind:value={sessionTitle}
-                class="w-full px-3 py-2 text-sm rounded border border-resin-earth/20 focus:outline-none focus:border-resin-forest/50"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-resin-charcoal/8 bg-white focus:outline-none focus:border-resin-amber/40"
             />
             <input
                 type="datetime-local"
                 bind:value={sessionStartTime}
-                class="w-full px-3 py-2 text-sm rounded border border-resin-earth/20 focus:outline-none focus:border-resin-forest/50"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-resin-charcoal/8 bg-white focus:outline-none focus:border-resin-amber/40"
             />
             <select
                 bind:value={sessionDuration}
-                class="w-full px-3 py-2 text-sm rounded border border-resin-earth/20 focus:outline-none focus:border-resin-forest/50"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-resin-charcoal/8 bg-white focus:outline-none focus:border-resin-amber/40"
             >
                 <option value="25">25 minutes (Pomodoro)</option>
                 <option value="45">45 minutes</option>
@@ -202,13 +202,13 @@
                 <button
                     onclick={createSession}
                     disabled={loading}
-                    class="flex-1 px-3 py-2 text-xs font-bold bg-resin-forest text-white rounded hover:bg-resin-forest/90 disabled:opacity-50 transition-colors"
+                    class="flex-1 px-3 py-2 text-xs font-medium bg-resin-charcoal text-white rounded-lg hover:bg-resin-forest disabled:opacity-50 transition-colors"
                 >
-                    {loading ? "Creating..." : "Create Session"}
+                    {loading ? "Creating…" : "Create session"}
                 </button>
                 <button
                     onclick={() => (showCreateForm = false)}
-                    class="flex-1 px-3 py-2 text-xs font-bold border border-resin-earth/20 rounded hover:bg-resin-earth/5 transition-colors"
+                    class="flex-1 px-3 py-2 text-xs font-medium border border-resin-charcoal/8 rounded-lg hover:bg-resin-raised transition-colors"
                 >
                     Cancel
                 </button>
@@ -219,18 +219,18 @@
     {#if sessions.length > 0}
         <div class="space-y-2">
             {#each sessions as session (session.id)}
-                <div class="p-3 bg-white/50 rounded-lg border border-resin-forest/10 hover:border-resin-forest/30 transition-colors">
+                <div class="p-3 bg-resin-paper rounded-lg border border-resin-charcoal/8 hover:border-resin-charcoal/16 transition-colors">
                     <div class="flex items-start justify-between gap-3">
                         <div class="flex-1 min-w-0">
-                            <h4 class="font-semibold text-sm text-resin-charcoal">{session.title}</h4>
-                            <div class="flex items-center gap-4 mt-1.5 text-xs text-resin-earth/60">
+                            <h4 class="font-medium text-sm text-resin-charcoal">{session.title}</h4>
+                            <div class="flex items-center gap-4 mt-1.5 text-xs tabular-nums text-resin-muted">
                                 <span class="flex items-center gap-1">
-                                    <Clock size={12} />
+                                    <Clock size={16} strokeWidth={1.5} />
                                     {formatTime(session.start_time)}
                                 </span>
-                                <span>{session.duration_minutes}m</span>
+                                <span>{session.duration_minutes} min</span>
                                 <span class="flex items-center gap-1">
-                                    <Users size={12} />
+                                    <Users size={16} strokeWidth={1.5} />
                                     {participants[session.id]?.length || 0} joined
                                 </span>
                             </div>
@@ -243,9 +243,9 @@
                                     joinSession(session.id);
                                 }
                             }}
-                            class="px-3 py-1.5 text-xs font-bold rounded transition-colors {userSessions[session.id]
-                                ? 'bg-resin-earth/10 text-resin-earth/70 hover:bg-red-100 hover:text-red-600'
-                                : 'bg-resin-forest text-white hover:bg-resin-forest/90'}"
+                            class="px-3 py-1.5 text-xs font-medium rounded-lg transition-colors {userSessions[session.id]
+                                ? 'bg-resin-raised text-resin-secondary hover:bg-resin-error/8 hover:text-resin-error'
+                                : 'bg-resin-charcoal text-white hover:bg-resin-forest'}"
                         >
                             {userSessions[session.id] ? "Leave" : "Join"}
                         </button>
@@ -254,8 +254,8 @@
             {/each}
         </div>
     {:else}
-        <p class="text-xs text-resin-earth/50 py-4 text-center">
-            No upcoming sessions. Create one to get started! 🚀
+        <p class="text-xs text-resin-muted py-4 text-center">
+            No upcoming sessions. Create one to get started.
         </p>
     {/if}
 </div>

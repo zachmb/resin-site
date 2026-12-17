@@ -53,31 +53,22 @@
     const LockIcon = Icons.Lock;
 </script>
 
-<div class="flex flex-col items-center gap-2 p-4 rounded-xl transition-all duration-300" title={description}>
+<div class="flex flex-col items-center gap-2 p-4 rounded-xl" title={description}>
     {#if isUnlocked}
         <div
-            class={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 ${
-                isNew ? 'ring-2 ring-resin-amber ring-offset-2 ring-offset-white' : ''
+            class={`w-16 h-16 rounded-full flex items-center justify-center bg-[#F3DFC7]/70 border border-resin-amber/20 ${
+                isNew ? 'ring-2 ring-resin-amber ring-offset-2 ring-offset-[#FDFBF7]' : ''
             }`}
-            style="background: linear-gradient(135deg, rgba(232, 154, 60, 0.3), rgba(232, 154, 60, 0.1));"
         >
-	            <IconComp size={32} class="text-resin-amber" />
+            <IconComp size={24} strokeWidth={1.5} class="text-[#9A5F2B]" />
         </div>
-        <p class="text-xs font-bold text-resin-charcoal text-center line-clamp-2">{name}</p>
-        <p class="text-[10px] text-resin-forest/70 font-medium">{formatDate(unlockedAt)}</p>
+        <p class="text-xs font-medium text-resin-charcoal text-center line-clamp-2">{name}</p>
+        <p class="text-xs text-[#7B7266] tabular-nums">{formatDate(unlockedAt)}</p>
     {:else}
-        <div
-            class="w-16 h-16 rounded-full flex items-center justify-center"
-            style="background: rgba(0, 0, 0, 0.06);"
-        >
-            <div class="relative">
-	                <IconComp size={32} class="text-resin-earth opacity-20" />
-	                <div class="absolute inset-0 flex items-center justify-center">
-	                    <LockIcon size={16} class="text-resin-earth opacity-30" />
-                </div>
-            </div>
+        <div class="w-16 h-16 rounded-full flex items-center justify-center bg-[#EFE9DF]">
+            <LockIcon size={18} strokeWidth={1.5} class="text-[#7B7266]" />
         </div>
-        <p class="text-xs font-bold text-resin-charcoal opacity-40 text-center line-clamp-2">{name}</p>
-        <p class="text-[10px] text-resin-earth/30 font-medium">Locked</p>
+        <p class="text-xs font-medium text-[#7B7266] text-center line-clamp-2">{name}</p>
+        <p class="text-xs text-[#7B7266]">Locked</p>
     {/if}
 </div>

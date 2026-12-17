@@ -62,79 +62,75 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gradient-to-br from-resin-bg via-white/20 to-resin-bg pt-24 pb-16 px-4 sm:px-6">
+<div class="min-h-screen bg-resin-bg pt-28 pb-16 px-4 sm:px-6">
 	<div class="max-w-4xl mx-auto">
 		<!-- Header -->
 		<div class="mb-12">
-			<div
-				class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-resin-amber/10 border border-resin-amber/20 text-resin-amber text-[10px] font-bold uppercase tracking-widest mb-3"
-			>
-				Social
-			</div>
-			<h1 class="text-4xl md:text-6xl font-serif font-bold text-resin-charcoal tracking-tight mb-2">
+			<h1 class="text-4xl font-serif font-normal text-resin-charcoal mb-2">
 				Friends
 			</h1>
-			<p class="text-resin-earth/60 font-medium">
+			<p class="text-resin-secondary">
 				Connect with others and plan together
 			</p>
 		</div>
 
 		{#if data.friendsLoadFailed}
-			<div class="mb-8 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-900" role="alert">
+			<div class="mb-8 rounded-xl border border-resin-amber/30 bg-resin-amber/8 p-4 text-sm text-resin-charcoal" role="alert">
 				Some friend information could not be loaded. Refresh before accepting, declining, or removing connections.
 			</div>
 		{/if}
 
 		<!-- Search Card -->
-		<div class="glass-card rounded-xl p-8 border border-white/20 shadow-premium bg-gradient-to-br from-white/40 to-transparent mb-12">
-			<h2 class="text-lg font-bold text-resin-charcoal mb-6">Find Friends</h2>
+		<div class="mb-12 rounded-2xl border border-resin-charcoal/8 bg-resin-paper p-6">
+			<h2 class="text-lg font-medium text-resin-charcoal mb-4">Find friends</h2>
 			<form
 				on:submit|preventDefault={handleSearch}
 				class="flex gap-3 mb-6"
 			>
 				<input
 					type="email"
-					placeholder="Search by email address..."
+					placeholder="Email address"
+					aria-label="Search by email address"
 					bind:value={searchEmail}
-					class="flex-1 px-4 py-3 rounded-xl border border-resin-earth/30 bg-white/70 backdrop-blur-sm placeholder-resin-earth/40 focus:outline-none focus:border-resin-forest/50 focus:ring-2 focus:ring-resin-forest/10"
+					class="flex-1 px-4 py-2 rounded-lg border border-resin-charcoal/8 bg-white placeholder:text-resin-muted focus:outline-none focus:border-resin-amber/40 focus:ring-2 focus:ring-resin-amber/15"
 				/>
 				<button
 					type="submit"
 					disabled={isSearching}
-					class="px-6 py-3 rounded-xl bg-resin-forest text-white font-medium hover:bg-resin-forest/90 transition-all disabled:opacity-50"
+					class="px-4 py-2 rounded-lg bg-resin-charcoal text-white font-medium hover:bg-resin-forest transition-colors disabled:opacity-50"
 				>
-					{isSearching ? 'Searching...' : 'Search'}
+					{isSearching ? 'Searching…' : 'Search'}
 				</button>
 			</form>
 
 			{#if foundUser}
-				<div class="p-6 rounded-lg bg-white/60 border border-resin-forest/20">
+				<div class="p-4 rounded-xl bg-white border border-resin-charcoal/8">
 					<div class="flex items-center gap-4 mb-6">
 						<div
-							class="w-16 h-16 rounded-full bg-gradient-to-br from-resin-forest/20 to-resin-forest/10 text-resin-forest font-bold text-2xl flex items-center justify-center"
+							class="w-12 h-12 text-lg rounded-full bg-resin-raised text-resin-secondary font-medium flex items-center justify-center"
 						>
 							{getInitial(foundUser.email)}
 						</div>
 						<div>
-							<p class="font-bold text-resin-charcoal text-lg">
+							<p class="font-medium text-resin-charcoal text-lg">
 								{foundUser.email.split('@')[0]}
 							</p>
-							<p class="text-sm text-resin-earth/60">{foundUser.email}</p>
+							<p class="text-sm text-resin-muted">{foundUser.email}</p>
 						</div>
 					</div>
 					<form action="?/sendRequest" method="POST" use:enhance>
 						<input type="hidden" name="addressee_id" value={foundUser.id} />
 						<button
 							type="submit"
-							class="w-full px-4 py-3 rounded-xl bg-resin-forest text-white font-medium hover:bg-resin-forest/90 transition-all"
+							class="w-full px-4 py-2 rounded-lg bg-resin-charcoal text-white font-medium hover:bg-resin-forest transition-colors"
 						>
-							Send Friend Request
+							Send friend request
 						</button>
 					</form>
 				</div>
 			{:else if searchError}
-				<div class="p-6 rounded-lg bg-red-50/60 border border-red-200/50 text-center">
-					<p class="text-red-600 font-medium">{searchError}</p>
+				<div class="p-4 rounded-xl bg-resin-error/8 border border-resin-error/20 text-center">
+					<p class="text-resin-error">{searchError}</p>
 				</div>
 			{/if}
 		</div>
@@ -142,23 +138,23 @@
 		<!-- Friends Sections -->
 		{#if data.friends.length > 0}
 			<section class="mb-12">
-				<h2 class="text-2xl font-bold text-resin-charcoal mb-6 flex items-center gap-2">
-					<Users class="w-6 h-6 text-resin-forest" />
-					Your Friends ({data.friends.length})
+				<h2 class="text-xl font-medium text-resin-charcoal mb-4 flex items-center gap-2">
+					<Users size={18} strokeWidth={1.5} class="text-resin-muted" />
+					Your friends <span class="tabular-nums text-resin-muted">{data.friends.length}</span>
 				</h2>
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each data.friends as friend (friend.id)}
 						<div
-							class="glass-card rounded-lg p-6 border border-white/20 shadow-premium bg-gradient-to-br from-white/30 to-transparent hover:shadow-lg transition-all"
+							class="rounded-xl border border-resin-charcoal/8 bg-resin-paper p-6"
 						>
 							<div class="flex items-center gap-4 mb-6">
 								<div
-									class="w-14 h-14 rounded-full bg-gradient-to-br from-resin-forest/20 to-resin-forest/10 text-resin-forest font-bold text-lg flex items-center justify-center"
+									class="w-10 h-10 rounded-full bg-resin-raised text-resin-secondary font-medium flex items-center justify-center"
 								>
 									{getInitial(friend.displayName)}
 								</div>
 								<div class="flex-1 min-w-0">
-									<p class="font-bold text-resin-charcoal">
+									<p class="font-medium text-resin-charcoal">
 										{friend.displayName}
 									</p>
 								</div>
@@ -166,9 +162,9 @@
 							<div class="flex gap-2">
 								<button
 									on:click={() => openJointPlanModal(friend)}
-									class="flex-1 px-4 py-2 text-sm rounded-lg bg-resin-amber/10 text-resin-amber hover:bg-resin-amber/20 transition-all font-medium border border-resin-amber/20"
+									class="flex-1 px-4 py-2 text-sm rounded-lg bg-resin-charcoal text-white hover:bg-resin-forest transition-colors font-medium"
 								>
-									Joint Plan
+									Joint plan
 								</button>
 								<form
 									action="?/removeFriend"
@@ -182,7 +178,7 @@
 									<input type="hidden" name="friendship_id" value={friend.id} />
 									<button
 										type="submit"
-										class="w-full px-4 py-2 text-sm rounded-lg text-red-600/60 hover:bg-red-50 hover:text-red-600 transition-all border border-transparent hover:border-red-200"
+										class="w-full px-4 py-2 text-sm rounded-lg text-resin-error hover:bg-resin-error/8 hover:text-resin-error transition-colors border border-transparent hover:border-resin-error/20"
 									>
 										Remove
 									</button>
@@ -197,23 +193,23 @@
 		<!-- Incoming Requests -->
 		{#if data.pendingReceived.length > 0}
 			<section class="mb-12">
-				<h2 class="text-2xl font-bold text-resin-amber mb-6 flex items-center gap-2">
-					<Mail class="w-6 h-6" />
-					Requests ({data.pendingReceived.length})
+				<h2 class="text-xl font-medium text-resin-charcoal mb-4 flex items-center gap-2">
+					<Mail size={18} strokeWidth={1.5} class="text-resin-muted" />
+					Requests <span class="tabular-nums text-resin-muted">{data.pendingReceived.length}</span>
 				</h2>
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each data.pendingReceived as request (request.id)}
 						<div
-							class="glass-card rounded-lg p-6 border border-resin-amber/30 shadow-premium bg-gradient-to-br from-resin-amber/5 to-transparent hover:shadow-lg transition-all"
+							class="rounded-xl border border-resin-amber/30 bg-resin-paper p-6"
 						>
 							<div class="flex items-center gap-4 mb-6">
 								<div
-									class="w-14 h-14 rounded-full bg-gradient-to-br from-resin-amber/20 to-resin-amber/10 text-resin-amber font-bold text-lg flex items-center justify-center"
+									class="w-10 h-10 rounded-full bg-resin-raised text-resin-secondary font-medium flex items-center justify-center"
 								>
 									{getInitial(request.displayName)}
 								</div>
 								<div class="flex-1 min-w-0">
-									<p class="font-bold text-resin-charcoal">
+									<p class="font-medium text-resin-charcoal">
 										{request.displayName}
 									</p>
 								</div>
@@ -223,7 +219,7 @@
 									<input type="hidden" name="friendship_id" value={request.id} />
 									<button
 										type="submit"
-										class="w-full px-4 py-2 text-sm rounded-lg bg-resin-forest/10 text-resin-forest hover:bg-resin-forest/20 transition-all font-medium border border-resin-forest/20"
+										class="w-full px-4 py-2 text-sm rounded-lg bg-resin-forest text-white hover:bg-resin-charcoal transition-colors font-medium"
 									>
 										Accept
 									</button>
@@ -232,7 +228,7 @@
 									<input type="hidden" name="friendship_id" value={request.id} />
 									<button
 										type="submit"
-										class="w-full px-4 py-2 text-sm rounded-lg text-red-600/60 hover:bg-red-50 hover:text-red-600 transition-all border border-transparent hover:border-red-200"
+										class="w-full px-4 py-2 text-sm rounded-lg text-resin-error hover:bg-resin-error/8 hover:text-resin-error transition-colors border border-transparent hover:border-resin-error/20"
 									>
 										Decline
 									</button>
@@ -247,26 +243,26 @@
 		<!-- Sent Requests -->
 		{#if data.pendingSent.length > 0}
 			<section class="mb-12">
-				<h2 class="text-2xl font-bold text-resin-earth/70 mb-6 flex items-center gap-2">
-					<Send class="w-6 h-6" />
-					Pending ({data.pendingSent.length})
+				<h2 class="text-xl font-medium text-resin-charcoal mb-4 flex items-center gap-2">
+					<Send size={18} strokeWidth={1.5} class="text-resin-muted" />
+					Pending <span class="tabular-nums text-resin-muted">{data.pendingSent.length}</span>
 				</h2>
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					{#each data.pendingSent as request (request.id)}
 						<div
-							class="glass-card rounded-lg p-6 border border-resin-earth/20 shadow-premium bg-gradient-to-br from-white/20 to-transparent opacity-75"
+							class="rounded-xl border border-resin-charcoal/8 bg-resin-paper p-6"
 						>
 							<div class="flex items-center gap-4">
 								<div
-									class="w-14 h-14 rounded-full bg-gradient-to-br from-resin-earth/20 to-resin-earth/10 text-resin-earth font-bold text-lg flex items-center justify-center flex-shrink-0"
+									class="w-10 h-10 flex-shrink-0 rounded-full bg-resin-raised text-resin-secondary font-medium flex items-center justify-center"
 								>
 									{getInitial(request.displayName)}
 								</div>
 								<div class="flex-1 min-w-0">
-									<p class="font-bold text-resin-charcoal">
+									<p class="font-medium text-resin-charcoal">
 										{request.displayName}
 									</p>
-									<p class="text-xs text-resin-earth/50 font-mono mt-2">Awaiting response...</p>
+									<p class="text-xs text-resin-muted mt-1">Waiting for a response</p>
 								</div>
 							</div>
 						</div>
@@ -278,11 +274,11 @@
 		<!-- Empty State -->
 		{#if !data.friendsLoadFailed && data.friends.length === 0 && data.pendingReceived.length === 0 && data.pendingSent.length === 0}
 			<div
-				class="glass-card rounded-xl p-16 border border-white/20 shadow-premium bg-gradient-to-br from-white/30 to-transparent text-center"
+				class="rounded-2xl border border-resin-charcoal/8 bg-resin-paper p-12 text-center"
 			>
-				<Users class="w-16 h-16 text-resin-forest/30 mx-auto mb-4" />
-				<p class="text-resin-earth/60 text-lg font-medium mb-2">No friends yet</p>
-				<p class="text-resin-earth/40 text-sm">Search by email above to add friends and start collaborating</p>
+				<Users size={18} strokeWidth={1.5} class="text-resin-muted mx-auto mb-4" />
+				<p class="text-resin-charcoal font-medium mb-2">No friends yet</p>
+				<p class="text-resin-muted text-sm">Search by email above to add friends and start collaborating</p>
 			</div>
 		{/if}
 	</div>
@@ -291,7 +287,7 @@
 <!-- Joint Plan Modal -->
 {#if showJointPlanModal && jointPlanCollaborator}
 		<div
-			class="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50"
+			class="fixed inset-0 bg-resin-charcoal/40 flex items-center justify-center z-50"
 			on:click={closeJointPlanModal}
 			on:keydown={(e) => e.key === 'Escape' && closeJointPlanModal()}
 			role="dialog"
@@ -299,14 +295,14 @@
 			tabindex="-1"
 		>
 		<div
-			class="bg-white rounded-lg shadow-2xl p-8 max-w-md w-full mx-4"
+			class="bg-resin-paper border border-resin-charcoal/8 rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] p-6 max-w-md w-full mx-4"
 			role="presentation"
 			on:click={(e) => e.stopPropagation()}
 		>
-			<h3 class="text-2xl font-bold text-resin-charcoal mb-2">
-				Joint Plan with {jointPlanCollaborator.displayName}
+			<h3 class="text-2xl font-serif font-normal text-resin-charcoal mb-2">
+				Joint plan with {jointPlanCollaborator.displayName}
 			</h3>
-			<p class="text-resin-earth/60 text-sm mb-6">
+			<p class="text-resin-muted text-sm mb-6">
 				Create a collaborative plan that works with both of your schedules
 			</p>
 
@@ -319,8 +315,8 @@
 						id="joint-plan-text"
 						name="raw_text"
 						bind:value={jointPlanText}
-						placeholder="Describe what you want to plan together..."
-						class="w-full px-4 py-3 rounded-lg border border-resin-earth/20 bg-white focus:outline-none focus:border-resin-forest/50 focus:ring-2 focus:ring-resin-forest/10 resize-none"
+						placeholder="What do you want to plan together"
+						class="w-full px-4 py-3 rounded-lg border border-resin-charcoal/8 bg-white focus:outline-none focus:border-resin-amber/40 focus:ring-2 focus:ring-resin-amber/15 resize-none"
 						rows="4"
 						required
 					></textarea>
@@ -328,7 +324,7 @@
 
 				<div class="mb-6">
 					<label for="joint-plan-intensity" class="block text-sm font-medium text-resin-charcoal mb-2">
-						Intensity: <span class="text-resin-amber">{jointPlanIntensity}%</span>
+						Intensity: <span class="tabular-nums text-resin-amber-ink">{jointPlanIntensity}%</span>
 					</label>
 					<input
 						id="joint-plan-intensity"
@@ -337,7 +333,7 @@
 						bind:value={jointPlanIntensity}
 						min="0"
 						max="100"
-						class="w-full"
+						class="w-full accent-resin-amber"
 					/>
 				</div>
 
@@ -345,15 +341,15 @@
 					<button
 						type="button"
 						on:click={closeJointPlanModal}
-						class="flex-1 px-4 py-2 rounded-lg border border-resin-earth/20 text-resin-charcoal font-medium hover:bg-black/5 transition-all"
+						class="flex-1 px-4 py-2 rounded-lg border border-resin-charcoal/8 text-resin-charcoal font-medium hover:bg-resin-raised transition-colors"
 					>
 						Cancel
 					</button>
 					<button
 						type="submit"
-						class="flex-1 px-4 py-2 rounded-lg bg-resin-forest text-white font-medium hover:bg-resin-forest/90 transition-all"
+						class="flex-1 px-4 py-2 rounded-lg bg-resin-charcoal text-white font-medium hover:bg-resin-forest transition-colors"
 					>
-						Create Plan
+						Create plan
 					</button>
 				</div>
 			</form>

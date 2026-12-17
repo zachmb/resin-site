@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { onConnectivityChange, onOfflineSyncSuccess } from '$lib/services/offline';
-    import { WifiOff, Wifi, CheckCircle } from 'lucide-svelte';
+    import { WifiOff, CheckCircle } from 'lucide-svelte';
 
     let isOnline = $state(typeof navigator !== 'undefined' && navigator.onLine);
     let syncInProgress = $state(false);
@@ -38,15 +38,15 @@
 
 <div class="fixed bottom-6 right-6 z-50">
     {#if !isOnline}
-        <div class="flex items-center gap-3 px-4 py-3 bg-amber-100 border border-amber-300 rounded-lg shadow-lg animate-pulse">
-            <WifiOff size={18} class="text-amber-600" />
-            <span class="text-sm font-semibold text-amber-900">Offline</span>
-            <span class="text-xs text-amber-700">Changes will sync when online</span>
+        <div class="flex items-center gap-2 px-4 py-3 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] shadow-[0_8px_24px_rgba(0,0,0,0.06)]" role="status">
+            <WifiOff size={16} strokeWidth={1.5} class="text-[#9A5F2B]" />
+            <span class="text-sm font-medium text-resin-charcoal">Offline</span>
+            <span class="text-xs text-[#5E554A]">Changes will sync when you're back online</span>
         </div>
     {:else if showIndicator}
-        <div class="flex items-center gap-3 px-4 py-3 bg-green-100 border border-green-300 rounded-lg shadow-lg animate-fade-out">
-            <CheckCircle size={18} class="text-green-600" />
-            <span class="text-sm font-semibold text-green-900">Synced</span>
+        <div class="flex items-center gap-2 px-4 py-3 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] shadow-[0_8px_24px_rgba(0,0,0,0.06)] animate-fade-out" role="status">
+            <CheckCircle size={16} strokeWidth={1.5} class="text-resin-forest" />
+            <span class="text-sm font-medium text-resin-charcoal">Synced</span>
         </div>
     {/if}
 </div>
@@ -62,7 +62,7 @@
     }
 
     :global(.animate-fade-out) {
-        animation: fadeOut 0.5s ease-out forwards;
+        animation: fadeOut 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         animation-delay: 1.5s;
     }
 </style>

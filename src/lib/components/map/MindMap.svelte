@@ -10,6 +10,7 @@
     import { onMount, onDestroy, untrack } from "svelte";
     import { deserialize } from "$app/forms";
     import { fade } from "svelte/transition";
+    import { Check, Plus } from "lucide-svelte";
     import MapNode from "./MapNode.svelte";
 
     const nodeTypes = { mapNode: MapNode };
@@ -87,8 +88,8 @@
             id: edge.id,
             source: edge.source_id,
             target: edge.target_id,
-            style: "stroke: #2B4634; stroke-width: 2px;",
-            animated: true,
+            style: "stroke: #365744; stroke-width: 2px;",
+            animated: false,
         }));
 
         // Only update edges if they actually changed
@@ -201,7 +202,7 @@
                 id: noteId,
                 type: "mapNode",
                 position: { x: position_x, y: position_y },
-                data: { label: "Loading...", onDelete: handleNodeDelete },
+                data: { label: "Loading…", onDelete: handleNodeDelete },
             },
         ];
 
@@ -214,7 +215,7 @@
                     id: connectedId,
                     type: "mapNode",
                     position: { x: minX, y: position_y },
-                    data: { label: "Loading...", onDelete: handleNodeDelete },
+                    data: { label: "Loading…", onDelete: handleNodeDelete },
                 });
             }
         }
@@ -230,8 +231,8 @@
             id: edge.id,
             source: edge.source_id,
             target: edge.target_id,
-            style: "stroke: #2B4634; stroke-width: 2px;",
-            animated: true,
+            style: "stroke: #365744; stroke-width: 2px;",
+            animated: false,
         }));
         edges = [...edges, ...newEdges];
 
@@ -279,8 +280,8 @@
                 id: tempId,
                 source: params.source,
                 target: params.target,
-                style: "stroke: #2B4634; stroke-width: 2px;",
-                animated: true,
+                style: "stroke: #365744; stroke-width: 2px;",
+                animated: false,
             },
         ];
 
@@ -356,9 +357,10 @@
         <button
             onclick={saveConnections}
             disabled={isSaving}
-            class="px-4 py-2 rounded-lg bg-white/80 backdrop-blur-sm border border-resin-forest/20 text-resin-forest font-medium text-sm hover:bg-white hover:shadow-lg transition-all disabled:opacity-50 {isSaving ? 'animate-pulse' : ''}"
+            class="px-4 py-2 rounded-lg bg-resin-paper border border-resin-charcoal/8 text-resin-charcoal font-medium text-sm hover:bg-resin-raised transition-colors disabled:opacity-50 inline-flex items-center gap-2"
         >
-            {isSaving ? '✓ Saving...' : '✓ Save'}
+            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+            {isSaving ? 'Saving…' : 'Save'}
         </button>
 
         <form method="POST" action="/map?/clearMap" class="inline">
@@ -369,7 +371,7 @@
                         event.preventDefault();
                     }
                 }}
-                class="px-4 py-2 rounded-lg bg-white/80 backdrop-blur-sm border border-red-200/50 text-red-600 font-medium text-sm hover:bg-white hover:shadow-lg transition-all"
+                class="px-4 py-2 rounded-lg bg-resin-paper border border-resin-charcoal/8 text-resin-error font-medium text-sm hover:bg-resin-error/8 transition-colors"
             >
                 Clear
             </button>
@@ -377,32 +379,33 @@
 
         <button
             onclick={() => (showConnectPanel = true)}
-            class="px-4 py-2 rounded-lg bg-white/80 backdrop-blur-sm border border-resin-forest/20 text-resin-forest font-medium text-sm hover:bg-white hover:shadow-lg transition-all"
+            class="px-4 py-2 rounded-lg bg-resin-charcoal text-white font-medium text-sm hover:bg-resin-forest transition-colors inline-flex items-center gap-2"
         >
-            + Connect Notes
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+            Connect notes
         </button>
     </div>
 
     {#if mapError}
-        <div class="absolute top-20 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 shadow-lg" role="alert">
+        <div class="absolute top-20 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-resin-error/20 bg-resin-error/8 px-4 py-2 text-sm font-medium text-resin-error" role="alert">
             {mapError}
         </div>
     {/if}
 
     <!-- Connect Panel -->
     {#if showConnectPanel}
-        <div class="absolute top-16 right-6 z-20 bg-white/95 backdrop-blur-sm rounded-lg shadow-xl p-6 w-80 border border-resin-forest/10">
-            <h3 class="font-bold text-resin-charcoal mb-4">Connect Two Notes</h3>
+        <div class="absolute top-16 right-6 z-20 bg-resin-paper rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.06)] p-6 w-80 border border-resin-charcoal/8">
+            <h3 class="font-medium text-resin-charcoal mb-4">Connect two notes</h3>
 
             <div class="space-y-4">
                 <div>
-	                    <label for="connect-from-note" class="block text-xs font-medium text-resin-earth/60 mb-2">From</label>
+	                    <label for="connect-from-note" class="block text-xs font-medium text-resin-muted mb-2">From</label>
 	                    <select
                             id="connect-from-note"
 	                        bind:value={connectFrom}
-                        class="w-full px-3 py-2 rounded-lg border border-resin-earth/30 bg-white/70 text-resin-charcoal focus:outline-none focus:border-resin-forest/50 focus:ring-2 focus:ring-resin-forest/10 text-sm"
+                        class="w-full px-3 py-2 rounded-lg border border-resin-charcoal/8 bg-white text-resin-charcoal focus:outline-none focus:border-resin-amber/40 focus:ring-2 focus:ring-resin-amber/15 text-sm"
                     >
-                        <option value="">Select a note...</option>
+                        <option value="">Select a note</option>
                         {#each nodes as node (node.id)}
                             <option value={node.id}>{node.data.label}</option>
                         {/each}
@@ -410,13 +413,13 @@
                 </div>
 
                 <div>
-	                    <label for="connect-to-note" class="block text-xs font-medium text-resin-earth/60 mb-2">To</label>
+	                    <label for="connect-to-note" class="block text-xs font-medium text-resin-muted mb-2">To</label>
 	                    <select
                             id="connect-to-note"
 	                        bind:value={connectTo}
-                        class="w-full px-3 py-2 rounded-lg border border-resin-earth/30 bg-white/70 text-resin-charcoal focus:outline-none focus:border-resin-forest/50 focus:ring-2 focus:ring-resin-forest/10 text-sm"
+                        class="w-full px-3 py-2 rounded-lg border border-resin-charcoal/8 bg-white text-resin-charcoal focus:outline-none focus:border-resin-amber/40 focus:ring-2 focus:ring-resin-amber/15 text-sm"
                     >
-                        <option value="">Select a note...</option>
+                        <option value="">Select a note</option>
                         {#each nodes as node (node.id)}
                             <option value={node.id}>{node.data.label}</option>
                         {/each}
@@ -427,14 +430,14 @@
                     <button
                         onclick={handleManualConnect}
                         disabled={!connectFrom || !connectTo || connectFrom === connectTo || isConnecting}
-                        class="flex-1 px-4 py-2 rounded-lg bg-resin-forest text-white font-medium text-sm hover:bg-resin-forest/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed {isConnecting ? 'animate-pulse' : ''}"
+                        class="flex-1 px-4 py-2 rounded-lg bg-resin-forest text-white font-medium text-sm hover:bg-resin-charcoal transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        {isConnecting ? 'Adding...' : 'Add Connection'}
+                        {isConnecting ? 'Adding…' : 'Add connection'}
                     </button>
                     <button
                         type="button"
                         onclick={closePanel}
-                        class="flex-1 px-4 py-2 rounded-lg border border-resin-earth/20 text-resin-charcoal font-medium text-sm hover:bg-resin-earth/5 transition-all"
+                        class="flex-1 px-4 py-2 rounded-lg border border-resin-charcoal/8 text-resin-charcoal font-medium text-sm hover:bg-resin-raised transition-colors"
                     >
                         Done
                     </button>
@@ -467,19 +470,17 @@
         margin: 20px;
     }
     :global(.svelte-flow__controls) {
-        box-shadow:
-            0 10px 15px -3px rgb(0 0 0 / 0.1),
-            0 4px 6px -4px rgb(0 0 0 / 0.1);
-        border: none;
-        border-radius: 12px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 10px;
         overflow: hidden;
     }
     :global(.svelte-flow__controls-button) {
-        border-bottom: 1px solid rgba(43, 70, 52, 0.1);
-        background: #fcf9f2;
-        color: #2b4634;
+        border-bottom: 1px solid rgba(37, 35, 31, 0.08);
+        background: #FDFBF7;
+        color: #5E554A;
     }
     :global(.svelte-flow__controls-button:hover) {
-        background: #f3ece1;
+        background: #EFE9DF;
     }
 </style>

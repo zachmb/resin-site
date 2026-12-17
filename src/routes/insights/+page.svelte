@@ -1,5 +1,6 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
+    import { ArrowRight } from 'lucide-svelte';
     import type { PageData } from './$types';
 
     let { data }: { data: PageData } = $props();
@@ -8,206 +9,145 @@
     let profile = $derived(data.profile);
     let insights = $derived(data.insights);
 
-    const getStreakEmoji = (streak: number) => {
-        if (streak === 0) return '🌱';
-        if (streak < 7) return '🔥';
-        if (streak < 30) return '🔥🔥';
-        return '🔥🔥🔥';
-    };
 </script>
 
 <main class="min-h-screen pt-24 pb-32 px-4 md:px-8">
     <div class="max-w-6xl mx-auto">
-        <!-- Header with Gradient -->
-        <div class="mb-12">
-            <div class="flex items-end justify-between gap-4 mb-2">
-                <div>
-                    <h1 class="text-5xl md:text-6xl font-serif font-bold text-resin-charcoal">Your Execution Insights</h1>
-                    <p class="text-resin-earth/60 text-lg mt-2">
-                        Real-time analytics on how you spend your focus time
-                    </p>
-                </div>
-                {#if profile?.current_streak > 0}
-                    <div class="text-right">
-                        <div class="text-4xl mb-1">{getStreakEmoji(profile?.current_streak ?? 0)}</div>
-                        <p class="text-sm font-semibold text-resin-earth/60">{profile?.current_streak ?? 0} day streak</p>
-                    </div>
-                {/if}
+        <!-- Header -->
+        <div class="mb-10 flex items-end justify-between gap-4">
+            <div>
+                <h1 class="text-4xl md:text-5xl font-serif font-normal text-resin-charcoal tracking-[-0.02em]">Insights</h1>
+                <p class="text-[#5E554A] text-base mt-2">
+                    How your planned focus time compares with what happened
+                </p>
             </div>
+            {#if profile?.current_streak > 0}
+                <p class="text-sm text-[#5E554A] text-right">
+                    <span class="block text-2xl font-medium text-resin-charcoal tabular-nums leading-none mb-1">{profile?.current_streak ?? 0}</span>
+                    day streak
+                </p>
+            {/if}
         </div>
 
-        <!-- Key Metrics - 3 Column Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <!-- Key Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             <!-- Total Completed -->
-            <div class="bg-gradient-to-br from-resin-forest/10 to-resin-forest/5 rounded-lg p-8 shadow-lg border border-resin-forest/20 hover:shadow-xl hover:border-resin-forest/30 transition-all">
-                <div class="flex items-start justify-between mb-6">
-                    <div class="flex-1">
-                        <p class="text-resin-earth/70 text-sm font-semibold uppercase tracking-wider">Total Plans</p>
-                        <p class="text-6xl font-bold text-resin-charcoal mt-3">{insights.totalCompleted}</p>
-                    </div>
-                    <div class="text-5xl">✅</div>
-                </div>
-                <p class="text-resin-earth/60 text-sm">
+            <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                <p class="text-sm text-[#5E554A]">Plans completed</p>
+                <p class="text-4xl font-medium text-resin-charcoal mt-2 tabular-nums">{insights.totalCompleted}</p>
+                <p class="text-xs text-[#7B7266] mt-4">
                     {#if insights.totalCompleted === 0}
                         Complete your first plan to start tracking
                     {:else if insights.totalCompleted === 1}
-                        Great start! 2 more for pattern recognition
+                        2 more to show patterns
                     {:else}
-                        You're building solid execution habits
+                        All time
                     {/if}
                 </p>
             </div>
 
             <!-- Estimate Accuracy -->
-            <div class="bg-gradient-to-br from-resin-amber/10 to-resin-amber/5 rounded-lg p-8 shadow-lg border border-resin-amber/20 hover:shadow-xl hover:border-resin-amber/30 transition-all">
-                <div class="flex items-start justify-between mb-6">
-                    <div class="flex-1">
-                        <p class="text-resin-earth/70 text-sm font-semibold uppercase tracking-wider">Estimate Accuracy</p>
-                        <p class="text-4xl font-bold mt-3" class:text-green-600={insights.estimateAccuracy.includes('spot on')} class:text-blue-600={insights.estimateAccuracy.includes('faster')} class:text-orange-600={!insights.estimateAccuracy.includes('spot on') && !insights.estimateAccuracy.includes('faster')}>
-                            {#if insights.estimateAccuracy.includes('not enough')}
-                                —
-                            {:else if insights.estimateAccuracy.includes('spot on')}
-                                ✓ Spot on
-                            {:else}
-                                {insights.estimateAccuracy}
-                            {/if}
-                        </p>
-                    </div>
-                    <div class="text-5xl">🎯</div>
-                </div>
-                <p class="text-resin-earth/60 text-sm">
+            <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                <p class="text-sm text-[#5E554A]">Estimate accuracy</p>
+                <p class="text-2xl font-medium mt-2 leading-10 {insights.estimateAccuracy.includes('spot on') ? 'text-resin-forest' : 'text-resin-charcoal'}">
+                    {#if insights.estimateAccuracy.includes('not enough')}
+                        —
+                    {:else if insights.estimateAccuracy.includes('spot on')}
+                        Spot on
+                    {:else}
+                        {insights.estimateAccuracy}
+                    {/if}
+                </p>
+                <p class="text-xs text-[#7B7266] mt-4">
                     {#if insights.estimateAccuracy.includes('not enough')}
                         Complete tasks to calculate accuracy
                     {:else if insights.estimateAccuracy.includes('spot on')}
-                        Your estimates match reality perfectly!
+                        Your estimates match how long tasks take
                     {:else}
-                        You're getting more accurate each time
+                        Estimated time vs actual time
                     {/if}
                 </p>
             </div>
 
             <!-- Peak Productivity -->
-            <div class="bg-gradient-to-br from-blue-100/20 to-blue-50/10 rounded-lg p-8 shadow-lg border border-blue-200/30 hover:shadow-xl hover:border-blue-200/50 transition-all">
-                <div class="flex items-start justify-between mb-6">
-                    <div class="flex-1">
-                        <p class="text-resin-earth/70 text-sm font-semibold uppercase tracking-wider">Peak Hour</p>
-                        <p class="text-6xl font-bold text-resin-charcoal mt-3">
-                            {#if insights.mostActiveHour !== null}
-                                {insights.mostActiveHour}
-                            {:else}
-                                —
-                            {/if}
-                        </p>
-                    </div>
-                    <div class="text-5xl">⏰</div>
-                </div>
-                <p class="text-resin-earth/60 text-sm">
+            <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                <p class="text-sm text-[#5E554A]">Peak hour</p>
+                <p class="text-4xl font-medium text-[#9A5F2B] mt-2 tabular-nums">
                     {#if insights.mostActiveHour !== null}
-                        Schedule important tasks around {insights.mostActiveHour}:00
+                        {insights.mostActiveHour}:00
                     {:else}
-                        Complete plans to discover your peak time
+                        <span class="text-resin-charcoal">—</span>
+                    {/if}
+                </p>
+                <p class="text-xs text-[#7B7266] mt-4">
+                    {#if insights.mostActiveHour !== null}
+                        Hour you complete the most plans
+                    {:else}
+                        Complete plans to find your peak time
                     {/if}
                 </p>
             </div>
         </div>
 
         <!-- Secondary Metrics -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-            <!-- Average Time Spent -->
-            <div class="bg-white/50 backdrop-blur rounded-lg p-6 shadow-lg border border-resin-forest/15 hover:shadow-xl transition-all">
-                <div class="flex items-start justify-between mb-4">
-                    <div>
-                        <p class="text-resin-earth/60 text-sm font-semibold uppercase tracking-wider">Avg Time Per Task</p>
-                        <p class="text-5xl font-bold text-resin-charcoal mt-3">{insights.averageCompletionTime}m</p>
-                    </div>
-                    <div class="text-4xl">⏳</div>
-                </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
+            <div class="rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                <p class="text-sm text-[#5E554A]">Average time per task</p>
+                <p class="text-2xl font-medium text-resin-charcoal mt-2 tabular-nums">{insights.averageCompletionTime} min</p>
             </div>
 
-            <!-- Estimation Trend -->
-            <div class="bg-white/50 backdrop-blur rounded-lg p-6 shadow-lg border border-resin-forest/15 hover:shadow-xl transition-all">
-                <div class="flex items-start justify-between mb-4">
-                    <div class="flex-1">
-                        <p class="text-resin-earth/60 text-sm font-semibold uppercase tracking-wider">Recent Trend</p>
-                        <p class="text-lg font-semibold text-resin-charcoal mt-3">{insights.estimationTrend}</p>
-                    </div>
-                    <div class="text-4xl">📈</div>
-                </div>
+            <div class="md:col-span-2 rounded-2xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                <p class="text-sm text-[#5E554A]">Recent trend</p>
+                <p class="text-base font-medium text-resin-charcoal mt-2">{insights.estimationTrend}</p>
             </div>
         </div>
 
-        <!-- Smart Recommendations -->
-        <div class="bg-gradient-to-br from-resin-petrified/30 to-resin-bg/20 rounded-lg p-8 shadow-lg border border-resin-forest/10">
-            <h2 class="text-3xl font-bold text-resin-charcoal mb-8 flex items-center gap-3">
-                <span>💡</span>
-                Your Next Steps
-            </h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Recommendations -->
+        <div>
+            <h2 class="text-lg font-medium text-resin-charcoal mb-4">Next steps</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {#if insights.totalCompleted === 0}
-                    <div class="flex items-start gap-4 p-4 bg-white/70 rounded-lg border border-resin-amber/20">
-                        <span class="text-2xl flex-shrink-0">🚀</span>
-                        <div>
-                            <p class="font-semibold text-resin-charcoal">Get started</p>
-                            <p class="text-sm text-resin-earth/60">Complete your first plan to unlock insights</p>
-                        </div>
+                    <div class="p-4 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7]">
+                        <p class="text-sm font-medium text-resin-charcoal">Get started</p>
+                        <p class="text-sm text-[#5E554A] mt-1">Complete your first plan to see insights</p>
                     </div>
                 {:else if insights.totalCompleted < 3}
-                    <div class="flex items-start gap-4 p-4 bg-white/70 rounded-lg border border-resin-amber/20">
-                        <span class="text-2xl flex-shrink-0">⚡</span>
-                        <div>
-                            <p class="font-semibold text-resin-charcoal">Complete {3 - insights.totalCompleted} more task{3 - insights.totalCompleted === 1 ? '' : 's'}</p>
-                            <p class="text-sm text-resin-earth/60">Build statistical patterns for better insights</p>
-                        </div>
+                    <div class="p-4 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7]">
+                        <p class="text-sm font-medium text-resin-charcoal">Complete {3 - insights.totalCompleted} more task{3 - insights.totalCompleted === 1 ? '' : 's'}</p>
+                        <p class="text-sm text-[#5E554A] mt-1">Three finished tasks are enough to show patterns</p>
                     </div>
                 {/if}
 
                 {#if insights.mostActiveHour !== null}
-                    <div class="flex items-start gap-4 p-4 bg-white/70 rounded-lg border border-blue-200/30">
-                        <span class="text-2xl flex-shrink-0">🎯</span>
-                        <div>
-                            <p class="font-semibold text-resin-charcoal">Optimize your schedule</p>
-                            <p class="text-sm text-resin-earth/60">You're most productive at {insights.mostActiveHour}:00</p>
-                        </div>
+                    <div class="p-4 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7]">
+                        <p class="text-sm font-medium text-resin-charcoal">Plan around your peak hour</p>
+                        <p class="text-sm text-[#5E554A] mt-1">You finish the most at {insights.mostActiveHour}:00</p>
                     </div>
                 {/if}
 
                 {#if !insights.estimateAccuracy.includes('spot on') && !insights.estimateAccuracy.includes('not enough')}
-                    <div class="flex items-start gap-4 p-4 bg-white/70 rounded-lg border border-resin-amber/20">
-                        <span class="text-2xl flex-shrink-0">📊</span>
-                        <div>
-                            <p class="font-semibold text-resin-charcoal">Adjust estimates</p>
-                            <p class="text-sm text-resin-earth/60">{insights.estimationTrend.toLowerCase()}</p>
-                        </div>
+                    <div class="p-4 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7]">
+                        <p class="text-sm font-medium text-resin-charcoal">Adjust estimates</p>
+                        <p class="text-sm text-[#5E554A] mt-1">{insights.estimationTrend.toLowerCase()}</p>
                     </div>
                 {/if}
 
-                <div class="flex items-start gap-4 p-4 bg-white/70 rounded-lg border border-resin-forest/20">
-                    <span class="text-2xl flex-shrink-0">🔥</span>
-                    <div>
-                        <p class="font-semibold text-resin-charcoal">Maintain momentum</p>
-                        <p class="text-sm text-resin-earth/60">2 flex days per month protect your streak</p>
-                    </div>
+                <div class="p-4 rounded-xl border border-[rgba(37,35,31,0.08)] bg-[#FDFBF7]">
+                    <p class="text-sm font-medium text-resin-charcoal">Protect your streak</p>
+                    <p class="text-sm text-[#5E554A] mt-1">2 flex days per month keep your streak alive</p>
                 </div>
             </div>
         </div>
 
         <!-- CTA to Amber -->
-        <div class="mt-12 text-center">
+        <div class="mt-10">
             <button
                 onclick={() => goto('/amber')}
-                class="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-resin-forest to-resin-charcoal text-white font-bold rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all"
+                class="inline-flex items-center gap-2 h-11 px-5 bg-resin-charcoal text-white text-sm font-medium rounded-[10px] hover:bg-resin-forest active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
-                <span>View Your Plans</span>
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                </svg>
+                View your plans
+                <ArrowRight size={16} strokeWidth={1.5} />
             </button>
         </div>
     </div>
 </main>
-
-<style>
-    :global(body) {
-        background: linear-gradient(to bottom right, #e6ddd0, #f5f3f0);
-    }
-</style>

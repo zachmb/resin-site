@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { ChevronLeft, ChevronRight, X } from 'lucide-svelte';
     interface AmberSession {
         id: string;
         display_title: string;
@@ -76,13 +77,13 @@
     // Get consistent color per session
     function getSessionColor(sessionId: string): string {
         const colors = [
-            'rgb(255, 159, 64)',     // amber
-            'rgb(75, 192, 75)',      // green
-            'rgb(201, 127, 88)',     // clay/brown
-            'rgb(99, 99, 122)',      // slate
-            'rgb(192, 75, 192)',     // purple
-            'rgb(75, 192, 192)',     // teal
-            'rgb(255, 99, 99)',      // rose
+            '#9A5F2B', // amber, dark
+            '#365744', // forest
+            '#6E4F36', // bark
+            '#5E554A', // earth
+            '#4F6B4A', // moss
+            '#7A5A44', // clay
+            '#3F4A3F', // pine
         ];
         const hash = sessionId
             .split('')
@@ -222,12 +223,12 @@
 <div class="calendar-container hidden-mobile">
     <!-- Header -->
     <div class="calendar-header">
-	        <button onclick={() => (weekOffset -= 1)} class="week-nav">← Prev</button>
+	        <button onclick={() => (weekOffset -= 1)} class="week-nav"><ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" /> Previous</button>
         <span class="week-label">
             {weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} —
             {weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         </span>
-	        <button onclick={() => (weekOffset += 1)} class="week-nav">Next →</button>
+	        <button onclick={() => (weekOffset += 1)} class="week-nav">Next <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" /></button>
     </div>
 
     <!-- Calendar Grid -->
@@ -257,8 +258,9 @@
 	                        onclick={() => handleClearDay(dayIndex)}
                         class="clear-day-btn"
                         title="Clear this day"
+                        aria-label="Clear this day"
                     >
-                        ×
+                        <X size={16} strokeWidth={1.5} />
                     </button>
                 </div>
 
@@ -284,10 +286,7 @@
                                 height: {height}px;
                                 background-color: {task.sessionColor};
                                 opacity: {dragging?.task.id === task.id ? 0.7 : isFocusTask ? 0.6 : 1};
-                                transform: {dragging?.task.id === task.id
-                                    ? 'scale(1.02)'
-                                    : 'scale(1)'};
-                                z-index: {dragging?.task.id === task.id ? 10 : 1};
+                                                                z-index: {dragging?.task.id === task.id ? 10 : 1};
                                 cursor: {isFocusTask ? 'not-allowed' : 'move'};
                             "
 	                            onmousedown={(e) => onMouseDown(task, dayIndex, e)}
@@ -311,7 +310,7 @@
     </div>
 
     {#if isRescheduleLoading}
-        <div class="reschedule-loading">Updating schedule...</div>
+        <div class="reschedule-loading">Updating schedule…</div>
     {/if}
 </div>
 
@@ -337,59 +336,65 @@
     .mobile-notice {
         padding: 20px;
         text-align: center;
-        color: var(--color-text-muted);
+        color: #7B7266;
     }
 
     .calendar-container {
-        background: white;
-        border-radius: 12px;
+        position: relative;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
         overflow: hidden;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     }
 
     .calendar-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 16px;
-        background: linear-gradient(135deg, #f5f1e8 0%, #faf8f3 100%);
-        border-bottom: 1px solid #e0d5c7;
+        padding: 12px 16px;
+        border-bottom: 1px solid rgba(37, 35, 31, 0.08);
     }
 
     .week-label {
-        font-weight: 600;
-        color: #4a4a4a;
+        font-weight: 500;
+        font-size: 14px;
+        color: #25231F;
+        font-variant-numeric: tabular-nums;
     }
 
     .week-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         padding: 6px 12px;
-        background: white;
-        border: 1px solid #d4c5b3;
-        border-radius: 6px;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 8px;
         cursor: pointer;
         font-size: 14px;
-        color: #4a4a4a;
-        transition: all 0.2s;
+        color: #5E554A;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .week-nav:hover {
-        background: #f9f7f2;
+        background: #EFE9DF;
+        color: #25231F;
     }
 
     .calendar-grid {
         display: grid;
-        grid-template-columns: 80px repeat(7, 1fr);
+        grid-template-columns: 64px repeat(7, 1fr);
         gap: 0;
         position: relative;
-        background: white;
+        background: #FDFBF7;
         overflow-x: auto;
     }
 
     .time-gutter {
         display: flex;
         flex-direction: column;
-        border-right: 1px solid #e0d5c7;
-        background: #faf8f3;
+        border-right: 1px solid rgba(37, 35, 31, 0.08);
+        background: #FDFBF7;
         position: sticky;
         left: 0;
         z-index: 5;
@@ -400,22 +405,22 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 11px;
-        color: #999;
-        border-bottom: 1px solid #f0ede8;
-        font-weight: 500;
+        font-size: 12px;
+        color: #7B7266;
+        border-bottom: 1px solid rgba(37, 35, 31, 0.04);
+        font-variant-numeric: tabular-nums;
     }
 
     .time-slot {
         height: 40px;
-        border-bottom: 1px solid #f0ede8;
+        border-bottom: 1px solid rgba(37, 35, 31, 0.04);
     }
 
     .day-column {
         display: flex;
         flex-direction: column;
-        min-width: 150px;
-        border-right: 1px solid #e0d5c7;
+        min-width: 148px;
+        border-right: 1px solid rgba(37, 35, 31, 0.08);
     }
 
     .day-header {
@@ -423,8 +428,8 @@
         align-items: center;
         justify-content: space-between;
         padding: 8px 12px;
-        background: #faf8f3;
-        border-bottom: 1px solid #e0d5c7;
+        background: #FDFBF7;
+        border-bottom: 1px solid rgba(37, 35, 31, 0.08);
         min-height: 60px;
     }
 
@@ -435,35 +440,35 @@
     }
 
     .day-name {
-        font-weight: 600;
+        font-weight: 500;
         font-size: 14px;
-        color: #4a4a4a;
+        color: #25231F;
     }
 
     .day-date {
         font-size: 12px;
-        color: #999;
+        color: #7B7266;
+        font-variant-numeric: tabular-nums;
     }
 
     .clear-day-btn {
         width: 28px;
         height: 28px;
         padding: 0;
-        background: white;
-        border: 1px solid #d4c5b3;
-        border-radius: 4px;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 6px;
         cursor: pointer;
-        font-size: 18px;
-        color: #d9534f;
+        color: #7B7266;
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: all 0.2s;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .clear-day-btn:hover {
-        background: #ffe0e0;
-        border-color: #d9534f;
+        background: rgba(180, 71, 60, 0.08);
+        color: #B4473C;
     }
 
     .day-grid {
@@ -482,8 +487,8 @@
         color: white;
         cursor: grab;
         user-select: none;
-        transition: all 0.15s ease;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     }
 
     .task-block:active {
@@ -498,20 +503,20 @@
     }
 
     .task-title {
-        font-weight: 600;
+        font-weight: 500;
         font-size: 12px;
         line-height: 1.2;
     }
 
     .task-time {
-        font-size: 10px;
+        font-size: 11px;
         opacity: 0.9;
+        font-variant-numeric: tabular-nums;
     }
 
     .task-session {
-        font-size: 9px;
+        font-size: 11px;
         opacity: 0.85;
-        font-style: italic;
     }
 
     .reschedule-loading {
@@ -520,9 +525,9 @@
         left: 50%;
         transform: translateX(-50%);
         padding: 8px 16px;
-        background: rgba(0, 0, 0, 0.8);
+        background: #25231F;
         color: white;
-        border-radius: 4px;
+        border-radius: 8px;
         font-size: 12px;
     }
 </style>

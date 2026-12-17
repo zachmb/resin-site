@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { UserPlus, Users } from "lucide-svelte";
+    import { ChevronRight, Flame, UserPlus, Users } from "lucide-svelte";
     
     let { data } = $props();
     let groups = $derived(data.groups || []);
@@ -27,7 +27,7 @@
             const result = await response.json();
 
             if (!response.ok) {
-                error = result.error || 'Failed to create group';
+                error = result.error || 'Could not create the group';
                 return;
             }
 
@@ -48,25 +48,22 @@
     <title>Focus Groups | Resin</title>
 </svelte:head>
 
-<main class="flex-grow pt-32 pb-20 px-6 relative z-10 w-full overflow-hidden bg-resin-bg">
+<main class="flex-grow pt-28 pb-20 px-6 relative z-10 w-full overflow-hidden bg-resin-bg">
     <div class="max-w-6xl mx-auto">
         <!-- Header Section -->
-        <div class="mb-16 space-y-6">
-            <div class="flex items-center justify-between">
+        <div class="mb-12">
+            <div class="flex items-center justify-between gap-6">
                 <div>
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-resin-forest/5 border border-resin-forest/10 text-resin-forest/60 text-[10px] font-bold uppercase tracking-[0.2em] mb-4">
-                        👥 Community
-                    </div>
-                    <h1 class="text-5xl md:text-6xl font-bold text-resin-charcoal mb-2 font-serif">Focus Groups</h1>
-                    <p class="text-resin-earth/70 max-w-2xl text-lg font-light">Connect with study buddies, form accountability circles, and compete on shared challenges. Work together, focus better.</p>
+                    <h1 class="text-4xl font-serif font-normal text-resin-charcoal mb-2">Focus groups</h1>
+                    <p class="text-resin-secondary max-w-2xl">Focus alongside friends, keep each other accountable and take on shared challenges.</p>
                 </div>
                 <button
                     class="create-btn"
                     onclick={() => (showCreateForm = !showCreateForm)}
                     title="Create a new group"
                 >
-                    <UserPlus class="w-5 h-5" />
-                    Create Group
+                    <UserPlus size={16} strokeWidth={1.5} aria-hidden="true" />
+                    Create group
                 </button>
             </div>
         </div>
@@ -74,15 +71,15 @@
     {#if showCreateForm}
         <div class="create-form-container">
             <div class="create-form">
-                <h2 class="text-2xl font-serif font-bold text-resin-charcoal mb-6">Create New Group</h2>
+                <h2 class="text-2xl font-serif font-normal text-resin-charcoal mb-6">New group</h2>
 
                 <div class="form-group">
-                    <label for="groupName" class="form-label">Group Name *</label>
+                    <label for="groupName" class="form-label">Group name</label>
                     <input
                         id="groupName"
                         type="text"
                         class="form-input"
-                        placeholder="e.g., Morning Focus Squad"
+                        placeholder="Morning focus group"
                         bind:value={formData.name}
                         disabled={isSubmitting}
                     />
@@ -93,7 +90,7 @@
                     <textarea
                         id="groupDesc"
                         class="form-input"
-                        placeholder="What's this group about? (optional)"
+                        placeholder="Optional"
                         bind:value={formData.description}
                         disabled={isSubmitting}
                         rows="3"
@@ -121,7 +118,7 @@
                         onclick={handleCreateGroup}
                         disabled={isSubmitting}
                     >
-                        {isSubmitting ? 'Creating...' : 'Create Group'}
+                        {isSubmitting ? 'Creating…' : 'Create group'}
                     </button>
                 </div>
             </div>
@@ -131,10 +128,10 @@
     {#if data.groupsLoadFailed}
         <div class="empty-state" role="alert">
             <div class="text-center space-y-4 flex flex-col items-center">
-                <Users class="w-16 h-16 text-resin-earth/30" />
+                <Users size={18} strokeWidth={1.5} class="text-resin-muted" />
                 <div>
-                    <p class="text-lg font-semibold text-resin-charcoal">Groups couldn't be loaded</p>
-                    <p class="text-sm text-resin-earth/60 mt-1">Your groups are still safe. Refresh to try again.</p>
+                    <p class="font-medium text-resin-charcoal">Groups couldn't be loaded</p>
+                    <p class="text-sm text-resin-muted mt-1">Your groups are still safe. Refresh to try again.</p>
                 </div>
                 <button class="btn-submit" onclick={() => window.location.reload()}>Try again</button>
             </div>
@@ -142,10 +139,10 @@
     {:else if groups.length === 0}
         <div class="empty-state">
             <div class="text-center space-y-4 flex flex-col items-center">
-                <Users class="w-16 h-16 text-resin-earth/30" />
+                <Users size={18} strokeWidth={1.5} class="text-resin-muted" />
                 <div>
-                    <p class="text-lg font-semibold text-resin-charcoal">No groups yet</p>
-                    <p class="text-sm text-resin-earth/60 mt-1">Create one or ask a friend to invite you</p>
+                    <p class="font-medium text-resin-charcoal">No groups yet</p>
+                    <p class="text-sm text-resin-muted mt-1">Create one or ask a friend to invite you</p>
                 </div>
             </div>
         </div>
@@ -153,17 +150,15 @@
         <div class="groups-grid">
             {#each groups as group (group.id)}
                 <a href="/groups/{group.id}" class="group-card">
-                    <div class="card-gradient"></div>
-
                     <div class="card-content">
                         <div class="group-header">
                             <div>
-                                <h2 class="text-2xl font-serif font-bold text-resin-charcoal">{group.name}</h2>
+                                <h2 class="text-xl font-medium text-resin-charcoal">{group.name}</h2>
                                 {#if group.description}
                                     <p class="group-description mt-2">{group.description}</p>
                                 {/if}
                             </div>
-                            <span class="role-badge">{group.userRole}</span>
+                            <span class="role-badge">{group.userRole ? group.userRole.charAt(0).toUpperCase() + group.userRole.slice(1) : ''}</span>
                         </div>
 
                         <div class="divider"></div>
@@ -186,12 +181,12 @@
 
                         {#if !group.membersLoadFailed}
                         <div class="group-stats-secondary">
-                            <p class="text-xs font-semibold text-resin-earth/50 uppercase tracking-wider mb-3">Member Streaks</p>
+                            <p class="text-xs text-resin-muted mb-2">Member streaks</p>
                             <div class="member-streaks-list">
                                 {#each group.members.slice(0, 4) as member (member.userId)}
                                     <div class="member-streak-item">
                                         <p class="member-name-short">{member.displayName}</p>
-                                        <span class="streak-badge">{member.currentStreak || 0}🔥</span>
+                                        <span class="streak-badge" title="Day streak"><Flame size={16} strokeWidth={1.5} aria-hidden="true" />{member.currentStreak || 0}</span>
                                     </div>
                                 {/each}
                                 {#if group.members.length > 4}
@@ -204,7 +199,7 @@
                         {/if}
 
                         <div class="card-footer">
-                            <span class="view-link">View Group →</span>
+                            <span class="view-link">View group <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" /></span>
                         </div>
                     </div>
                 </a>
@@ -215,28 +210,29 @@
 </main>
 
 <style>
-
     .create-btn {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 12px 20px;
-        background: #2b4634;
+        padding: 8px 16px;
+        background: #25231F;
         color: white;
         border: none;
-        border-radius: 12px;
+        border-radius: 8px;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
         white-space: nowrap;
         flex-shrink: 0;
     }
 
     .create-btn:hover:not(:disabled) {
-        background: #1f3226;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 16px rgba(43, 70, 52, 0.2);
+        background: #365744;
+    }
+
+    .create-btn:active:not(:disabled) {
+        transform: scale(0.98);
     }
 
     .create-btn:disabled {
@@ -246,32 +242,29 @@
 
     .create-form-container {
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.4);
+        inset: 0;
+        background: rgba(37, 35, 31, 0.4);
         display: flex;
         align-items: center;
         justify-content: center;
         z-index: 50;
-        backdrop-filter: blur(4px);
     }
 
     .create-form {
-        background: white;
-        border-radius: 12px;
-        padding: 32px;
-        max-width: 450px;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
+        padding: 24px;
+        max-width: 448px;
         width: 90%;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-        animation: slideUp 0.3s ease;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        animation: slideUp 300ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @keyframes slideUp {
         from {
             opacity: 0;
-            transform: translateY(20px);
+            transform: translateY(8px);
         }
         to {
             opacity: 1;
@@ -286,41 +279,42 @@
     .form-label {
         display: block;
         font-size: 14px;
-        font-weight: 600;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
         margin-bottom: 8px;
     }
 
     .form-input {
         width: 100%;
-        padding: 10px 12px;
-        border: 1px solid rgba(43, 70, 52, 0.2);
-        border-radius: 6px;
+        padding: 8px 12px;
+        background: white;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 8px;
         font-size: 14px;
         font-family: inherit;
-        transition: all 0.2s ease;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
         box-sizing: border-box;
     }
 
     .form-input:focus {
         outline: none;
-        border-color: #2b4634;
-        box-shadow: 0 0 0 3px rgba(43, 70, 52, 0.1);
+        border-color: rgba(201, 128, 66, 0.4);
+        box-shadow: 0 0 0 3px rgba(201, 128, 66, 0.15);
     }
 
     .form-input:disabled {
-        background: rgba(43, 70, 52, 0.05);
+        background: #EFE9DF;
         cursor: not-allowed;
     }
 
     .error-message {
         padding: 12px;
-        background: rgba(220, 53, 69, 0.1);
-        color: #dc3545;
-        border-radius: 6px;
-        font-size: 13px;
+        background: rgba(180, 71, 60, 0.08);
+        color: #B4473C;
+        border: 1px solid rgba(180, 71, 60, 0.2);
+        border-radius: 8px;
+        font-size: 14px;
         margin-bottom: 16px;
-        border-left: 3px solid #dc3545;
     }
 
     .form-actions {
@@ -332,31 +326,32 @@
     .btn-cancel,
     .btn-submit {
         flex: 1;
-        padding: 10px 16px;
-        border: none;
-        border-radius: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .btn-cancel {
-        background: rgba(43, 70, 52, 0.1);
-        color: #2b4634;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        color: #25231F;
     }
 
     .btn-cancel:hover:not(:disabled) {
-        background: rgba(43, 70, 52, 0.15);
+        background: #EFE9DF;
     }
 
     .btn-submit {
-        background: #2b4634;
+        background: #25231F;
+        border: 1px solid transparent;
         color: white;
     }
 
     .btn-submit:hover:not(:disabled) {
-        background: #1f3226;
+        background: #365744;
     }
 
     .btn-cancel:disabled,
@@ -367,8 +362,8 @@
 
     .groups-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-        gap: 28px;
+        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+        gap: 16px;
         width: 100%;
     }
 
@@ -379,32 +374,20 @@
         overflow: hidden;
         text-decoration: none;
         color: inherit;
-        transition: all 0.3s ease;
-        background: white;
-        border: 1px solid rgba(43, 70, 52, 0.15);
-        border-radius: 20px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
+        transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .group-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 20px 40px rgba(43, 70, 52, 0.12);
-        border-color: rgba(43, 70, 52, 0.3);
-    }
-
-    .card-gradient {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, #d97706, #2b4634);
+        border-color: rgba(37, 35, 31, 0.16);
     }
 
     .card-content {
         display: flex;
         flex-direction: column;
-        padding: 28px;
+        padding: 24px;
         flex: 1;
     }
 
@@ -423,27 +406,25 @@
     }
 
     .role-badge {
-        padding: 6px 12px;
-        background: rgba(43, 70, 52, 0.1);
-        color: #2b4634;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: uppercase;
+        padding: 2px 8px;
+        background: #EFE9DF;
+        color: #5E554A;
+        border-radius: 6px;
+        font-size: 12px;
         white-space: nowrap;
         flex-shrink: 0;
     }
 
     .group-description {
         font-size: 14px;
-        color: rgba(43, 70, 52, 0.7);
+        color: #5E554A;
         line-height: 1.5;
         margin: 0;
     }
 
     .divider {
         height: 1px;
-        background: linear-gradient(90deg, rgba(43, 70, 52, 0.1), transparent);
+        background: rgba(37, 35, 31, 0.08);
         margin: 16px 0;
     }
 
@@ -462,28 +443,22 @@
 
     .stat-number {
         font-size: 24px;
-        font-weight: 700;
-        color: #2b4634;
-    }
-
-    .stat-label {
-        font-size: 12px;
-        color: rgba(43, 70, 52, 0.6);
         font-weight: 500;
+        color: #25231F;
+        font-variant-numeric: tabular-nums;
     }
 
+    .stat-label,
     .stat-label-small {
-        font-size: 11px;
-        color: rgba(43, 70, 52, 0.5);
-        text-transform: uppercase;
-        font-weight: 600;
-        letter-spacing: 0.5px;
+        font-size: 12px;
+        color: #7B7266;
     }
 
     .stat-date {
         font-size: 14px;
-        font-weight: 600;
-        color: #2b4634;
+        font-weight: 500;
+        color: #25231F;
+        font-variant-numeric: tabular-nums;
     }
 
     .group-stats-secondary {
@@ -502,27 +477,21 @@
         justify-content: space-between;
         align-items: center;
         padding: 8px 12px;
-        background: linear-gradient(135deg, rgba(43, 70, 52, 0.03), rgba(217, 119, 6, 0.02));
+        background: #EFE9DF;
         border-radius: 8px;
-        border: 1px solid rgba(43, 70, 52, 0.08);
     }
 
     .member-streak-item.placeholder {
-        display: flex;
-        align-items: center;
         justify-content: center;
-        background: rgba(43, 70, 52, 0.05);
-        border: 1px dashed rgba(43, 70, 52, 0.15);
+        background: transparent;
+        border: 1px dashed rgba(37, 35, 31, 0.16);
         font-size: 12px;
-        font-weight: 600;
-        color: rgba(43, 70, 52, 0.5);
-        padding: 12px;
+        color: #7B7266;
     }
 
     .member-name-short {
         font-size: 12px;
-        color: rgba(43, 70, 52, 0.8);
-        font-weight: 500;
+        color: #25231F;
         margin: 0;
         white-space: nowrap;
         overflow: hidden;
@@ -531,34 +500,45 @@
     }
 
     .streak-badge {
-        font-size: 13px;
-        font-weight: 600;
-        color: #d97706;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #5E554A;
         white-space: nowrap;
         margin-left: 4px;
+        font-variant-numeric: tabular-nums;
     }
 
     .card-footer {
         padding-top: 12px;
-        border-top: 1px solid rgba(43, 70, 52, 0.08);
+        margin-top: 16px;
+        border-top: 1px solid rgba(37, 35, 31, 0.08);
     }
 
     .view-link {
-        font-size: 12px;
-        font-weight: 600;
-        color: #2b4634;
-        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #365744;
+        transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .group-card:hover .view-link {
-        color: #d97706;
+        color: #25231F;
     }
 
     .empty-state {
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 500px;
+        min-height: 320px;
         width: 100%;
+        background: #FDFBF7;
+        border: 1px solid rgba(37, 35, 31, 0.08);
+        border-radius: 16px;
     }
 </style>

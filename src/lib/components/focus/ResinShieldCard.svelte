@@ -1,6 +1,6 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
-    import { Settings, ShieldCheck, RefreshCw, BarChart3 } from 'lucide-svelte';
+    import { Settings, ShieldCheck, RefreshCw, BarChart3, ArrowRight } from 'lucide-svelte';
 
     let { extensionInstalled = false } = $props<{
         extensionInstalled?: boolean;
@@ -8,175 +8,95 @@
 </script>
 
 {#if extensionInstalled}
-    <!-- Extension Installed - Management Card -->
-    <div
-        class="glass-card rounded-xl p-8 border border-resin-forest/20 shadow-premium relative overflow-hidden group bg-gradient-to-br from-resin-forest/5 to-transparent"
-    >
-        <!-- Background Decoration -->
-        <div
-            class="absolute -right-16 -top-16 w-48 h-48 bg-resin-forest/10 rounded-full blur-3xl group-hover:scale-110 transition-transform duration-1000"
-        ></div>
-
-        <div class="relative z-10">
-            <div class="flex items-start justify-between mb-8">
-                <div class="flex items-center gap-4">
-                    <div
-                        class="w-14 h-14 rounded-lg bg-resin-forest text-white flex items-center justify-center shadow-xl group-hover:rotate-3 transition-transform"
-                    >
-                        <Settings size={28} />
-                    </div>
-                    <div>
-                        <h3 class="text-2xl font-bold text-resin-charcoal mb-1">
-                            Extension Connected
-                        </h3>
-                        <div
-                            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-resin-forest/10 border border-resin-forest/20 text-[10px] font-bold text-resin-forest uppercase tracking-wider"
-                        >
-                            ✓ Active
-                        </div>
-                    </div>
-                </div>
+    <div class="rounded-2xl border border-resin-charcoal/8 bg-resin-paper p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)] sm:p-8">
+        <div class="mb-6 flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-resin-raised text-resin-secondary">
+                <Settings size={18} strokeWidth={1.5} />
             </div>
-
-            <p class="text-sm text-resin-earth/70 leading-relaxed mb-8 max-w-lg">
-                Your Resin Web Shield is active and protecting your focus sessions across all browser tabs.
-            </p>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div class="space-y-2">
-                    <div
-                        class="flex items-center gap-2 text-resin-charcoal font-bold text-sm"
-                    >
-                        <ShieldCheck size={15} class="text-resin-charcoal/70" /> Blocking Active
-                    </div>
-                    <p class="text-xs text-resin-earth/60 leading-relaxed">
-                        Focus sessions are being enforced.
-                    </p>
-                </div>
-                <div class="space-y-2">
-                    <div
-                        class="flex items-center gap-2 text-resin-charcoal font-bold text-sm"
-                    >
-                        <RefreshCw size={15} class="text-resin-charcoal/70" /> Synced
-                    </div>
-                    <p class="text-xs text-resin-earth/60 leading-relaxed">
-                        Your sessions sync automatically.
-                    </p>
-                </div>
-                <div class="space-y-2">
-                    <div
-                        class="flex items-center gap-2 text-resin-charcoal font-bold text-sm"
-                    >
-                        <BarChart3 size={15} class="text-resin-charcoal/70" /> Analytics
-                    </div>
-                    <p class="text-xs text-resin-earth/60 leading-relaxed">
-                        Track your blocking history.
-                    </p>
-                </div>
+            <div>
+                <h3 class="text-lg font-medium text-resin-charcoal">Extension connected</h3>
+                <p class="flex items-center gap-2 text-xs text-resin-secondary">
+                    <span class="h-1.5 w-1.5 rounded-full bg-resin-forest" aria-hidden="true"></span>
+                    Active
+                </p>
             </div>
-
-            <button
-                onclick={() => goto('/extension-settings')}
-                class="w-full sm:w-auto px-10 py-4 bg-resin-forest text-white rounded-[1.25rem] font-bold text-sm hover:bg-resin-charcoal transition-all shadow-xl active:scale-95 flex items-center justify-center gap-3"
-            >
-                <span>Manage Settings</span>
-                <Settings size={16} />
-            </button>
         </div>
+
+        <p class="mb-6 max-w-lg text-sm leading-relaxed text-resin-secondary">
+            The Resin Web Shield is on and blocks distractions in every tab during your focus sessions.
+        </p>
+
+        <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm font-medium text-resin-charcoal">
+                    <ShieldCheck size={16} strokeWidth={1.5} class="text-resin-muted" /> Blocking on
+                </div>
+                <p class="text-xs leading-relaxed text-resin-muted">Focus sessions are enforced in the browser</p>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm font-medium text-resin-charcoal">
+                    <RefreshCw size={16} strokeWidth={1.5} class="text-resin-muted" /> Synced
+                </div>
+                <p class="text-xs leading-relaxed text-resin-muted">Your sessions sync on their own</p>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm font-medium text-resin-charcoal">
+                    <BarChart3 size={16} strokeWidth={1.5} class="text-resin-muted" /> History
+                </div>
+                <p class="text-xs leading-relaxed text-resin-muted">Review your blocked attempts</p>
+            </div>
+        </div>
+
+        <button
+            onclick={() => goto('/extension-settings')}
+            class="flex w-full items-center justify-center gap-2 rounded-lg bg-resin-forest px-5 py-3 text-sm font-medium text-white transition-[background-color,transform] hover:bg-resin-charcoal active:scale-[0.98] sm:w-auto"
+        >
+            Manage settings
+        </button>
     </div>
 {:else}
-    <!-- Extension Not Installed - Activation Card -->
-    <div
-        class="glass-card rounded-xl p-8 border border-resin-amber/20 shadow-premium relative overflow-hidden group bg-gradient-to-br from-resin-amber/5 to-transparent"
-    >
-        <!-- Background Decoration -->
-        <div
-            class="absolute -right-16 -top-16 w-48 h-48 bg-resin-amber/10 rounded-full blur-3xl group-hover:scale-110 transition-transform duration-1000"
-        ></div>
-
-        <div class="relative z-10">
-            <div class="flex items-start justify-between mb-8">
-                <div class="flex items-center gap-4">
-                    <div
-                        class="w-14 h-14 rounded-lg bg-resin-charcoal text-white flex items-center justify-center shadow-xl group-hover:rotate-3 transition-transform"
-                    >
-                        <img
-                            src="/resinext-logo.png"
-                            alt="Resin Web Shield"
-                            class="w-8 h-8 object-contain"
-                        />
-                    </div>
-                    <div>
-                        <h3 class="text-2xl font-bold text-resin-charcoal mb-1">
-                            Activate the Resin Web Shield
-                        </h3>
-                        <div
-                            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-resin-amber/10 border border-resin-amber/20 text-[10px] font-bold text-resin-amber uppercase tracking-wider"
-                        >
-                            Power Integration
-                        </div>
-                    </div>
-                </div>
+    <div class="rounded-2xl border border-resin-charcoal/8 bg-resin-paper p-6 shadow-[0_1px_2px_rgba(0,0,0,0.05)] sm:p-8">
+        <div class="mb-6 flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-resin-charcoal">
+                <img src="/resinext-logo.png" alt="Resin Web Shield" class="h-6 w-6 object-contain" />
             </div>
-
-            <p class="text-sm text-resin-earth/70 leading-relaxed mb-8 max-w-lg">
-                Take your focus sessions to the next level. Stop being redirected by
-                YouTube, Reddit, and distractors by syncing your sessions with our
-                Chrome Extension.
-            </p>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div class="space-y-2">
-                    <div
-                        class="flex items-center gap-2 text-resin-charcoal font-bold text-sm"
-                    >
-                        <ShieldCheck size={15} class="text-resin-charcoal/70" /> Total Blocking
-                    </div>
-                    <p class="text-xs text-resin-earth/60 leading-relaxed">
-                        Enforce your focus across all browser tabs.
-                    </p>
-                </div>
-                <div class="space-y-2">
-                    <div
-                        class="flex items-center gap-2 text-resin-charcoal font-bold text-sm"
-                    >
-                        <RefreshCw size={15} class="text-resin-charcoal/70" /> Instant Sync
-                    </div>
-                    <p class="text-xs text-resin-earth/60 leading-relaxed">
-                        Automatically activates when you start a session.
-                    </p>
-                </div>
-                <div class="space-y-2">
-                    <div
-                        class="flex items-center gap-2 text-resin-charcoal font-bold text-sm"
-                    >
-                        <BarChart3 size={15} class="text-resin-charcoal/70" /> Focus Analytics
-                    </div>
-                    <p class="text-xs text-resin-earth/60 leading-relaxed">
-                        Track and review your blocked attempts.
-                    </p>
-                </div>
+            <div>
+                <h3 class="text-lg font-medium text-resin-charcoal">Add the Resin Web Shield</h3>
+                <p class="text-xs text-resin-muted">Chrome extension</p>
             </div>
-
-            <button
-                onclick={() => goto('/extension')}
-                class="w-full sm:w-auto px-10 py-4 bg-resin-charcoal text-white rounded-[1.25rem] font-bold text-sm hover:bg-resin-forest transition-all shadow-xl active:scale-95 flex items-center justify-center gap-3"
-            >
-                <span>Learn More</span>
-                <svg
-                    class="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M17 8l4 4m0 0l-4 4m4-4H3"
-                    />
-                </svg>
-            </button>
         </div>
+
+        <p class="mb-6 max-w-lg text-sm leading-relaxed text-resin-secondary">
+            The Chrome extension starts with your focus sessions and redirects YouTube, Reddit and the other sites on your list while a session runs.
+        </p>
+
+        <div class="mb-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm font-medium text-resin-charcoal">
+                    <ShieldCheck size={16} strokeWidth={1.5} class="text-resin-muted" /> Every tab
+                </div>
+                <p class="text-xs leading-relaxed text-resin-muted">Blocks across all browser tabs</p>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm font-medium text-resin-charcoal">
+                    <RefreshCw size={16} strokeWidth={1.5} class="text-resin-muted" /> Starts with you
+                </div>
+                <p class="text-xs leading-relaxed text-resin-muted">Turns on when you start a session</p>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 text-sm font-medium text-resin-charcoal">
+                    <BarChart3 size={16} strokeWidth={1.5} class="text-resin-muted" /> History
+                </div>
+                <p class="text-xs leading-relaxed text-resin-muted">Review your blocked attempts</p>
+            </div>
+        </div>
+
+        <button
+            onclick={() => goto('/extension')}
+            class="flex w-full items-center justify-center gap-2 rounded-lg bg-resin-charcoal px-5 py-3 text-sm font-medium text-white transition-[background-color,transform] hover:bg-resin-forest active:scale-[0.98] sm:w-auto"
+        >
+            Get the Chrome extension
+            <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
     </div>
 {/if}

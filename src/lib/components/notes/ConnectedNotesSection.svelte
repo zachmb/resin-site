@@ -23,20 +23,20 @@
 </script>
 
 {#if hasConnections}
-	<div class="space-y-4 mt-6 pt-6 border-t border-resin-forest/10">
+	<div class="space-y-4 mt-6 pt-6 border-t border-resin-charcoal/8">
 		<div class="flex items-center gap-2">
-			<Link2 class="w-4 h-4 text-resin-forest" />
-			<h3 class="text-sm font-bold text-resin-charcoal uppercase tracking-widest">
-				Connected Notes
+			<Link2 size={16} strokeWidth={1.5} class="text-resin-muted" />
+			<h3 class="text-sm font-medium text-resin-charcoal">
+				Connected notes
 			</h3>
-			<span class="text-xs font-bold text-resin-earth/50 ml-auto">
+			<span class="text-xs tabular-nums text-resin-muted ml-auto">
 				{outgoing.length + incoming.length}
 			</span>
 		</div>
 
 		{#if outgoing.length > 0}
 			<div class="space-y-2">
-				<p class="text-xs text-resin-earth/60 font-medium uppercase tracking-wider">
+				<p class="text-xs text-resin-muted">
 					This note points to
 				</p>
 				<div class="flex flex-wrap gap-2">
@@ -55,7 +55,7 @@
 
 		{#if incoming.length > 0}
 			<div class="space-y-2">
-				<p class="text-xs text-resin-earth/60 font-medium uppercase tracking-wider">
+				<p class="text-xs text-resin-muted">
 					Linked from
 				</p>
 				<div class="flex flex-wrap gap-2">

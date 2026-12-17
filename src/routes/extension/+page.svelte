@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { fly, fade } from 'svelte/transition';
-	import { Ban, RefreshCw, Activity, Lock, ShieldCheck, Smartphone, SlidersHorizontal, Target, ArrowRight } from 'lucide-svelte';
+	import { ChevronDown, Ban, RefreshCw, Activity, Lock, ShieldCheck, Smartphone, SlidersHorizontal, Target, ArrowRight } from 'lucide-svelte';
 
 	const features = [
 		{ icon: Ban, title: 'Blocks sites while you focus', copy: 'When you start a focus session, the sites you picked get blocked in Chrome.' },
@@ -19,9 +17,9 @@
 	const why = [
 		{ icon: Lock, title: 'Private by default', copy: 'Resin blocks your configured distractions during focus sessions. It never stores the pages you visit, forms, passwords, or history.' },
 		{ icon: Activity, title: 'Always shows its status', copy: 'The popup tells you if blocking is on: Protected, Waiting, Needs setup, or Catching up.' },
-		{ icon: ShieldCheck, title: 'Blocks the smart way', copy: 'Chrome blocks the sites during your session, so a bored click cannot pull you away.' },
+		{ icon: ShieldCheck, title: 'Blocks inside Chrome', copy: 'Chrome itself blocks the sites during your session, so a bored click cannot pull you away.' },
 		{ icon: Smartphone, title: 'Works with your phone', copy: 'Block sites on your laptop while you use Resin on your phone. One setup, both places.' },
-		{ icon: SlidersHorizontal, title: 'Ready to go', copy: 'Comes with common distractions already picked. Change them anytime.' },
+		{ icon: SlidersHorizontal, title: 'Starts with a default list', copy: 'Comes with common distractions already picked. Change them anytime.' },
 		{ icon: Target, title: 'Different rules when you need them', copy: 'Block more for deep work, less for light tasks.' }
 	];
 
@@ -38,118 +36,132 @@
 	<title>Resin Web Shield - Chrome Extension | Resin</title>
 </svelte:head>
 
-<main class="ext-page w-full min-h-screen pt-24 pb-32 px-4 sm:px-6 relative z-10">
-	<div class="absolute top-0 left-0 w-96 h-96 bg-resin-amber/5 rounded-full blur-3xl -z-10"></div>
-	<div class="absolute bottom-0 right-0 w-96 h-96 bg-resin-forest/5 rounded-full blur-3xl -z-10"></div>
+<main class="ext-page">
+	<div class="ext-inner">
+		<header class="ext-hero animate-fade-in">
+			<div class="ext-logo"><img src="/resinext-logo.png" alt="Resin Web Shield" width="48" height="48" /></div>
+			<h1>Resin Shield</h1>
+			<p>Turn your iPhone focus sessions into website blocking on your laptop. The sites that distract you get blocked in Chrome while you work.</p>
+		</header>
 
-	<div class="max-w-5xl mx-auto">
-		<!-- Header -->
-		<div class="text-center mb-16" in:fly={{ y: -20, duration: 800 }}>
-			<div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-resin-charcoal text-white shadow-xl mb-6">
-				<img src="/resinext-logo.png" alt="Resin Web Shield" class="w-12 h-12 object-contain" />
-			</div>
-			<h1 class="text-5xl md:text-6xl font-bold text-resin-charcoal mb-5">
-				Resin <span class="text-resin-amber">Shield</span>
-			</h1>
-			<p class="text-xl text-resin-earth/75 max-w-2xl mx-auto leading-relaxed">
-				Turn your iPhone focus sessions into website blocking on your laptop. The sites that distract you get blocked in Chrome while you work.
-			</p>
-		</div>
-
-		<!-- Feature cards -->
-		<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-24">
-			{#each features as f, i}
+		<div class="feature-grid">
+			{#each features as f}
 				{@const Icon = f.icon}
-				<div class="glass-card rounded-2xl p-8 border border-resin-forest/10 bg-gradient-to-br from-resin-forest/5 to-transparent hover:border-resin-forest/30 transition-all" in:fly={{ y: 16, duration: 600, delay: 100 + i * 100 }}>
-					<div class="w-11 h-11 rounded-xl bg-resin-forest/10 text-resin-forest flex items-center justify-center mb-5"><Icon size={22} /></div>
-					<h3 class="text-lg font-bold text-resin-charcoal mb-2">{f.title}</h3>
-					<p class="text-sm text-resin-earth/70 leading-relaxed">{f.copy}</p>
+				<div class="feature">
+					<Icon size={18} strokeWidth={1.5} />
+					<h3>{f.title}</h3>
+					<p>{f.copy}</p>
 				</div>
 			{/each}
 		</div>
 
-		<!-- How it works -->
-		<section class="mb-24">
-			<h2 class="text-3xl md:text-4xl font-bold text-resin-charcoal mb-12 text-center">How it works</h2>
-			<div class="space-y-8 max-w-3xl mx-auto">
+		<section class="ext-block">
+			<h2>How it works</h2>
+			<ol class="steps">
 				{#each steps as step, i}
-					<div class="flex gap-6 items-start">
-						<div class="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-resin-amber text-white font-bold text-lg">{i + 1}</div>
-						<div class="flex-1">
-							<h3 class="text-xl font-bold text-resin-charcoal mb-2">{step[0]}</h3>
-							<p class="text-resin-earth/70 leading-relaxed">{step[1]}</p>
+					<li>
+						<span class="step-num">{i + 1}</span>
+						<div>
+							<h3>{step[0]}</h3>
+							<p>{step[1]}</p>
 						</div>
+					</li>
+				{/each}
+			</ol>
+		</section>
+
+		<section class="ext-block">
+			<h2>The details</h2>
+			<div class="details-grid">
+				{#each why as w}
+					{@const Icon = w.icon}
+					<div class="detail">
+						<h3><Icon size={18} strokeWidth={1.5} />{w.title}</h3>
+						<p>{w.copy}</p>
 					</div>
 				{/each}
 			</div>
 		</section>
 
-		<!-- Why people like it -->
-		<section class="mb-24">
-			<div class="glass-card rounded-2xl p-10 md:p-12 border border-resin-forest/15 bg-gradient-to-br from-resin-forest/5 to-transparent">
-				<h2 class="text-3xl md:text-4xl font-bold text-resin-charcoal mb-12">Why people like it</h2>
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-9">
-					{#each why as w}
-						{@const Icon = w.icon}
-						<div>
-							<h4 class="text-lg font-bold text-resin-charcoal mb-2 flex items-center gap-3">
-								<span class="w-9 h-9 rounded-lg bg-resin-amber/12 text-resin-amber flex items-center justify-center flex-shrink-0"><Icon size={18} /></span>
-								{w.title}
-							</h4>
-							<p class="text-resin-earth/70 leading-relaxed">{w.copy}</p>
-						</div>
-					{/each}
-				</div>
-			</div>
-		</section>
-
-		<!-- FAQ -->
-		<section class="mb-24">
-			<h2 class="text-3xl md:text-4xl font-bold text-resin-charcoal mb-12 text-center">Common questions</h2>
-			<div class="space-y-5 max-w-3xl mx-auto">
+		<section class="ext-block">
+			<h2>Common questions</h2>
+			<div class="faq-list">
 				{#each faqs as faq}
-					<details class="group border-l-4 border-resin-amber bg-white/40 p-6 rounded-lg hover:bg-white/60 transition-colors">
-						<summary class="cursor-pointer flex items-center justify-between gap-4 font-bold text-resin-charcoal">
-							{faq[0]}
-							<span class="text-xl group-open:rotate-180 transition-transform">›</span>
-						</summary>
-						<p class="text-resin-earth/70 mt-4 leading-relaxed">{faq[1]}</p>
+					<details>
+						<summary><span>{faq[0]}</span><ChevronDown size={18} strokeWidth={1.5} /></summary>
+						<p>{faq[1]}</p>
 					</details>
 				{/each}
 			</div>
 		</section>
 
-		<!-- CTA -->
-		<section class="glass-card rounded-2xl p-12 border border-resin-amber/20 bg-gradient-to-r from-resin-amber/10 to-resin-forest/5 text-center" in:fade={{ duration: 600, delay: 400 }}>
-			<h2 class="text-3xl md:text-4xl font-bold text-resin-charcoal mb-4">Ready for Resin on your laptop?</h2>
-			<p class="text-lg text-resin-earth/70 mb-8 max-w-2xl mx-auto leading-relaxed">
-				Add Resin Shield to Chrome, then go Pro in the iPhone app to keep your plans and blocking in sync everywhere.
-			</p>
-			<div class="flex flex-col sm:flex-row gap-4 justify-center">
+		<section class="ext-cta">
+			<h2>Ready for Resin on your laptop?</h2>
+			<p>Add Resin Shield to Chrome, then go Pro in the iPhone app to keep your plans and blocking in sync everywhere.</p>
+			<p class="cta-status">Resin Shield is in review on the Chrome Web Store</p>
+			<div class="cta-actions">
 				<!-- TODO(launch): once the Chrome Web Store listing is approved, set the
 				     real store URL (https://chromewebstore.google.com/detail/<EXTENSION_ID>)
-				     and change the label back to "Add to Chrome". -->
-				<a
-					href="mailto:support@noteresin.com?subject=Notify%20me%20when%20Resin%20Web%20Shield%20is%20live"
-					class="px-9 py-4 bg-resin-charcoal text-white rounded-xl font-bold text-base hover:bg-resin-forest transition-all shadow-xl active:scale-95 inline-flex items-center justify-center gap-3"
-				>
-					<span>In review on the Chrome Web Store — email me when it's live</span>
-					<ArrowRight size={18} />
+				     and change the label to "Add to Chrome". -->
+				<a class="cta-primary" href="mailto:support@noteresin.com?subject=Notify%20me%20when%20Resin%20Web%20Shield%20is%20live">
+					Email me when it's live
+					<ArrowRight size={18} strokeWidth={1.75} />
 				</a>
-				<button
-					onclick={() => goto('/')}
-					class="px-9 py-4 bg-white text-resin-charcoal border-2 border-resin-charcoal rounded-xl font-bold text-base hover:bg-resin-charcoal/5 transition-all shadow-xl active:scale-95"
-				>
-					Back to home
-				</button>
+				<a class="cta-link" href="/">Back to home</a>
 			</div>
 		</section>
 	</div>
 </main>
 
 <style>
-	.ext-page h1,.ext-page h2,.ext-page h3,.ext-page h4 {
-		font-family:'Manrope','Inter',system-ui,sans-serif!important; font-weight:800!important; letter-spacing:-.03em;
-	}
+	.ext-page { --ink:#25231f; --secondary:#5e554a; --muted:#7b7266; --line:rgba(37,35,31,.08); --paper:#fdfbf7; --raised:#efe9df; --forest:#365744; --ease:cubic-bezier(0.22,1,0.36,1); padding:144px 24px 96px!important; color:var(--ink); }
+	.ext-page h1,.ext-page h2,.ext-page h3,.ext-page p { margin:0; }
+	.ext-page h1,.ext-page h2 { font-family:'DM Serif Display',ui-serif,serif!important; font-weight:400; letter-spacing:-.02em; line-height:1.06; }
+	.ext-page h3 { font-weight:500; letter-spacing:0; }
+	.ext-inner { max-width:1024px; margin:0 auto; }
+	.ext-hero { text-align:center; }
+	.ext-logo { width:80px; height:80px; margin:0 auto 24px; border-radius:16px; display:grid; place-items:center; background:var(--ink); }
+	.ext-logo img { display:block; width:48px; height:48px; object-fit:contain; }
+	.ext-hero h1 { font-size:clamp(44px,5.6vw,72px); }
+	.ext-hero p { max-width:36rem; margin:20px auto 0; color:var(--secondary); font-size:18px; line-height:1.6; }
+	.feature-grid { margin-top:64px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+	.feature { padding:24px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+	.feature :global(svg) { color:var(--secondary); }
+	.feature h3 { margin-top:20px; font-size:17px; }
+	.feature p { margin-top:8px; color:var(--secondary); font-size:14px; line-height:1.6; }
+	.ext-block { margin-top:96px; }
+	.ext-block h2 { font-size:clamp(32px,3.6vw,44px); text-align:center; }
+	.steps { max-width:720px; margin:40px auto 0; padding:0; list-style:none; border-top:1px solid rgba(37,35,31,.14); }
+	.steps li { padding:24px 0; border-bottom:1px solid rgba(37,35,31,.14); display:grid; grid-template-columns:40px 1fr; gap:16px; }
+	.step-num { color:var(--muted); font-size:17px; font-variant-numeric:tabular-nums; line-height:1.4; }
+	.steps h3 { font-size:17px; line-height:1.4; }
+	.steps p { margin-top:4px; color:var(--secondary); font-size:15px; line-height:1.6; }
+	.details-grid { margin-top:40px; padding:40px; border:1px solid var(--line); border-radius:16px; background:var(--paper); display:grid; grid-template-columns:1fr 1fr; gap:32px 40px; }
+	.detail h3 { display:flex; align-items:center; gap:12px; font-size:17px; }
+	.detail h3 :global(svg) { flex:none; color:var(--secondary); }
+	.detail p { margin-top:8px; padding-left:30px; color:var(--secondary); font-size:15px; line-height:1.6; }
+	.faq-list { max-width:720px; margin:40px auto 0; border-top:1px solid rgba(37,35,31,.14); }
+	.faq-list details { border-bottom:1px solid rgba(37,35,31,.14); }
+	.faq-list summary { min-height:64px; padding:20px 0; display:flex; align-items:center; justify-content:space-between; gap:20px; cursor:pointer; list-style:none; font-size:17px; font-weight:500; }
+	.faq-list summary :global(svg) { flex:none; color:var(--muted); transition:transform .18s var(--ease); }
+	.faq-list details[open] summary :global(svg) { transform:rotate(180deg); }
+	.faq-list p { padding:0 40px 24px 0; color:var(--secondary); font-size:15px; line-height:1.65; }
 	:global(.ext-page details summary::-webkit-details-marker) { display:none; }
+	.ext-cta { margin-top:96px; padding:56px 40px; border:1px solid var(--line); border-radius:16px; background:var(--raised); text-align:center; }
+	.ext-cta h2 { font-size:clamp(32px,3.6vw,44px); }
+	.ext-cta > p { max-width:36rem; margin:16px auto 0; color:var(--secondary); font-size:17px; line-height:1.6; }
+	.ext-cta > p.cta-status { margin-top:24px; color:var(--muted); font-size:14px; }
+	.cta-actions { margin-top:16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:24px; }
+	.cta-primary { min-height:48px; padding:0 20px; border-radius:10px; display:inline-flex; align-items:center; gap:8px; color:#fff; background:var(--ink); text-decoration:none; font-size:15px; font-weight:500; transition:background-color .15s var(--ease), transform .15s var(--ease); }
+	.cta-primary:hover { background:var(--forest); }.cta-primary:active { transform:scale(.98); }
+	.cta-link { color:var(--secondary); text-decoration:none; font-size:15px; font-weight:500; transition:color .15s var(--ease); }
+	.cta-link:hover { color:var(--ink); text-decoration:underline; text-underline-offset:4px; }
+	@media(max-width:760px) {
+		.ext-page { padding:112px 16px 64px!important; }
+		.feature-grid,.details-grid { grid-template-columns:1fr; }
+		.details-grid { padding:24px; gap:24px; }
+		.ext-block,.ext-cta { margin-top:64px; }
+		.ext-cta { padding:40px 20px; }
+		.cta-actions { flex-direction:column; gap:16px; }
+	}
 </style>

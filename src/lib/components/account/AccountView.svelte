@@ -2,6 +2,12 @@
     import { enhance } from "$app/forms";
     import { page } from "$app/stores";
     import { fade } from "svelte/transition";
+    import {
+        User, SlidersHorizontal, Users, Link2, Smartphone, Heart, Lock, KeyRound, ShieldCheck,
+        Mail, Webhook, MessageSquare, Send, MessagesSquare, FileText, Puzzle, Globe, MonitorSmartphone,
+        Zap, Star, Leaf, Flame, BatteryLow, CloudRain, LogOut, ChevronLeft, Check, CodeXml,
+        UserPlus, Inbox, Clock, Info, TriangleAlert
+    } from "lucide-svelte";
 
     let { session, profile, profileSettingsLoadFailed = false, tasteData, deviceTokens = [], deviceTokensLoadFailed = false, commandConfigs = [], commandConfigsLoadFailed = false, friends = [], friendsLoadFailed = false, incomingRequests = [], outgoingRequests = [] } = $props<{
         session: any;
@@ -93,25 +99,25 @@
     let commandConfigAction = $state<"save" | "toggle" | "delete" | null>(null);
 
     const commandTypes = [
-        { type: 'send-email', icon: '📧', label: 'Email', fields: ['email_address'] },
-        { type: 'webhook', icon: '🔗', label: 'Webhook', fields: ['url'] },
-        { type: 'slack', icon: '💬', label: 'Slack', fields: ['webhook_url', 'channel'] },
-        { type: 'telegram', icon: '✈️', label: 'Telegram', fields: ['bot_token', 'chat_id'] },
-        { type: 'discord', icon: '🎮', label: 'Discord', fields: ['webhook_url'] },
-        { type: 'notion', icon: '📝', label: 'Notion', fields: ['api_key', 'database_id'] }
+        { type: 'send-email', icon: Mail, label: 'Email', fields: ['email_address'] },
+        { type: 'webhook', icon: Webhook, label: 'Webhook', fields: ['url'] },
+        { type: 'slack', icon: MessageSquare, label: 'Slack', fields: ['webhook_url', 'channel'] },
+        { type: 'telegram', icon: Send, label: 'Telegram', fields: ['bot_token', 'chat_id'] },
+        { type: 'discord', icon: MessagesSquare, label: 'Discord', fields: ['webhook_url'] },
+        { type: 'notion', icon: FileText, label: 'Notion', fields: ['api_key', 'database_id'] }
     ];
 
     const fieldLabels: Record<string, string> = {
-        email_address: 'Email Address',
+        email_address: 'Email address',
         url: 'Webhook URL',
         webhook_url: 'Webhook URL',
         channel: 'Channel',
-        bot_token: 'Bot Token',
+        bot_token: 'Bot token',
         chat_id: 'Chat ID',
-        api_key: 'API Key',
-        api_secret: 'API Secret',
-        access_token: 'Access Token',
-        access_token_secret: 'Access Token Secret',
+        api_key: 'API key',
+        api_secret: 'API secret',
+        access_token: 'Access token',
+        access_token_secret: 'Access token secret',
         database_id: 'Database ID'
     };
 
@@ -157,7 +163,7 @@
         return async ({ result, update }: { result: any; update: () => Promise<void> }) => {
             loading = false;
             if (result.type === "success" && result.data?.success === true) {
-                successMessage = "Settings saved successfully!";
+                successMessage = "Settings saved";
                 setTimeout(() => {
                     successMessage = "";
                 }, 3000);
@@ -203,10 +209,10 @@
     };
 
     const getPlatformIcon = (platform: string) => {
-        if (platform === "apns" || platform === "ios") return { icon: "📱", label: "iOS App" };
-        if (platform === "extension") return { icon: "🧩", label: "Browser Extension" };
-        if (platform === "web") return { icon: "🌐", label: "Web App" };
-        return { icon: "🔒", label: "Connected Device" };
+        if (platform === "apns" || platform === "ios") return { icon: Smartphone, label: "iOS app" };
+        if (platform === "extension") return { icon: Puzzle, label: "Browser extension" };
+        if (platform === "web") return { icon: Globe, label: "Web app" };
+        return { icon: MonitorSmartphone, label: "Connected device" };
     };
 
     const isDeviceRecent = (dateString?: string | null) => {
@@ -216,24 +222,24 @@
     };
 
     const categories = [
-        { id: "profile", label: "Profile", icon: "👤" },
-        { id: "preferences", label: "Preferences", icon: "⚙️" },
-        { id: "friends", label: "Friends", icon: "👥" },
-        { id: "integrations", label: "Integrations", icon: "🔗" },
-        { id: "devices", label: "Devices", icon: "📱" },
-        { id: "taste", label: "Taste Profile", icon: "✦" },
-        { id: "hardened", label: "No Exit Sessions", icon: "🔒" },
-        { id: "api", label: "API", icon: "🔑" },
-        { id: "privacy", label: "Privacy", icon: "🔐" },
+        { id: "profile", label: "Profile", icon: User },
+        { id: "preferences", label: "Preferences", icon: SlidersHorizontal },
+        { id: "friends", label: "Friends", icon: Users },
+        { id: "integrations", label: "Integrations", icon: Link2 },
+        { id: "devices", label: "Devices", icon: Smartphone },
+        { id: "taste", label: "Taste profile", icon: Heart },
+        { id: "hardened", label: "No-exit sessions", icon: Lock },
+        { id: "api", label: "API", icon: KeyRound },
+        { id: "privacy", label: "Privacy", icon: ShieldCheck },
     ] as const;
 
-    const feelingIcons: Record<string, string> = {
-        "Flow State": "⚡",
-        Proud: "⭐",
-        Relieved: "🍃",
-        Energized: "🔥",
-        Drained: "🪫",
-        Frustrated: "🌧️",
+    const feelingIcons: Record<string, typeof Zap> = {
+        "Flow State": Zap,
+        Proud: Star,
+        Relieved: Leaf,
+        Energized: Flame,
+        Drained: BatteryLow,
+        Frustrated: CloudRain,
     };
 
     const topFeelings = $derived(
@@ -265,11 +271,11 @@
     <!-- Header -->
     <div class="flex items-center justify-between mb-8">
         <div>
-            <h1 class="text-3xl font-serif font-bold text-resin-charcoal">
-                Account Settings
+            <h1 class="text-3xl font-serif font-normal text-resin-charcoal">
+                Account
             </h1>
-            <p class="text-resin-earth/70 mt-1">
-                Manage your profile and preferences
+            <p class="text-[#5E554A] mt-1">
+                Profile, preferences, devices and connected services
             </p>
         </div>
     </div>
@@ -278,23 +284,23 @@
     <div class="flex gap-6 flex-1 relative min-h-[600px]">
         <!-- Left Panel: Settings Navigation (full width on mobile when not showing content) -->
         <div
-            class="flex-shrink-0 w-full sm:w-80 flex-col bg-white/60 backdrop-blur-md rounded-lg shadow-premium border border-resin-forest/5 overflow-hidden {mobileShowContent ? 'hidden sm:flex' : 'flex'}"
+            class="flex-shrink-0 w-full sm:w-80 flex-col bg-[#FDFBF7] rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[rgba(37,35,31,0.08)] overflow-hidden {mobileShowContent ? 'hidden sm:flex' : 'flex'}"
         >
             <!-- Profile Card at Top -->
             <div
-                class="p-6 border-b border-resin-forest/5 bg-white/40 space-y-4"
+                class="p-6 border-b border-[rgba(37,35,31,0.08)] space-y-4"
             >
                 <div class="flex items-center gap-4">
                     <div
-                        class="w-14 h-14 rounded-xl bg-resin-charcoal text-white flex items-center justify-center text-xl font-bold shadow-sm"
+                        class="w-12 h-12 rounded-xl bg-resin-charcoal text-white flex items-center justify-center text-lg font-medium"
                     >
                         {session?.user.email?.[0].toUpperCase() ?? "U"}
                     </div>
                     <div class="flex-1 min-w-0">
-                        <h2 class="font-bold text-resin-charcoal truncate">
+                        <h2 class="font-medium text-resin-charcoal truncate">
                             {session?.user.email?.split("@")[0] ?? "User"}
                         </h2>
-                        <p class="text-xs text-resin-earth/60 truncate">
+                        <p class="text-xs text-[#7B7266] truncate">
                             {session?.user.email ?? ""}
                         </p>
                     </div>
@@ -306,15 +312,15 @@
                 {#each categories as category (category.id)}
                     <button
                         onclick={() => { activeCategory = category.id; mobileShowContent = true; }}
-                        class="w-full text-left p-4 rounded-lg transition-all duration-200 border border-transparent {activeCategory ===
+                        class="w-full text-left h-9 px-3 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] border {activeCategory ===
                         category.id
-                            ? 'bg-resin-forest/5 border-resin-forest/10 relative before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1 before:h-8 before:bg-resin-forest before:rounded-r-md'
-                            : 'hover:bg-black/5'}"
+                            ? 'bg-[#EFE9DF] border-[rgba(37,35,31,0.08)] text-resin-charcoal'
+                            : 'border-transparent text-[#5E554A] hover:bg-[#EFE9DF]/60 hover:text-resin-charcoal'}"
                     >
                         <div class="flex items-center gap-3">
-                            <span class="text-lg">{category.icon}</span>
+                            <category.icon size={16} strokeWidth={1.5} class="shrink-0 {activeCategory === category.id ? 'text-resin-charcoal' : 'text-[#7B7266]'}" />
                             <span
-                                class="font-semibold text-sm text-resin-charcoal"
+                                class="font-medium text-sm"
                             >
                                 {category.label}
                             </span>
@@ -324,25 +330,13 @@
             </div>
 
             <!-- Sign Out Button -->
-            <div class="p-3 border-t border-resin-forest/5 bg-white/30">
+            <div class="p-3 border-t border-[rgba(37,35,31,0.08)]">
                 <form method="POST" action="/logout" class="w-full">
                     <button
-                        class="w-full px-4 py-2.5 bg-red-400/10 text-red-600 border border-red-400/20 rounded-xl text-sm font-semibold hover:bg-red-400/20 transition-all flex items-center justify-center gap-2"
+                        class="w-full px-4 py-2 bg-[#B4473C]/5 text-[#B4473C] border border-[#B4473C]/20 rounded-xl text-sm font-medium hover:bg-[#B4473C]/10 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center justify-center gap-2"
                     >
-                        <svg
-                            class="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                            ></path>
-                        </svg>
-                        Sign Out
+                        <LogOut size={16} strokeWidth={1.5} />
+                        Sign out
                     </button>
                 </form>
             </div>
@@ -350,27 +344,27 @@
 
         <!-- Right Panel: Settings Content (full width on mobile when content is shown) -->
         <div
-            class="flex-1 flex-col bg-white/60 backdrop-blur-md rounded-lg shadow-premium border border-resin-forest/5 overflow-hidden sm:flex {mobileShowContent ? 'flex' : 'hidden'}"
+            class="flex-1 flex-col bg-[#FDFBF7] rounded-2xl shadow-[0_1px_2px_rgba(0,0,0,0.05)] border border-[rgba(37,35,31,0.08)] overflow-hidden sm:flex {mobileShowContent ? 'flex' : 'hidden'}"
         >
             <!-- Mobile back button -->
             <button
-                class="sm:hidden flex items-center gap-2 p-4 text-sm font-semibold text-resin-forest border-b border-resin-forest/5"
+                class="sm:hidden flex items-center gap-2 p-4 text-sm font-medium text-resin-forest border-b border-[rgba(37,35,31,0.08)]"
                 onclick={() => (mobileShowContent = false)}
             >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                <ChevronLeft size={16} strokeWidth={1.5} />
                 Back
             </button>
             {#if activeCategory === "profile"}
                 <!-- Profile Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
-                        Your Profile
+                        Profile
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         View your account information
                     </p>
                 </div>
@@ -381,16 +375,16 @@
                     <!-- Email Section -->
                     <section>
                         <h3
-                            class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3"
+                            class="text-xs font-medium text-[#7B7266] mb-3"
                         >
                             Account
                         </h3>
                         <div
-                            class="bg-white/50 rounded-xl p-4 border border-resin-forest/5 space-y-3"
+                            class="bg-[#FDFBF7] rounded-xl p-4 border border-[rgba(37,35,31,0.08)] space-y-3"
                         >
                             <div>
-	                                <div class="text-xs text-resin-earth/60 font-semibold">
-	                                    Email Address
+	                                <div class="text-xs text-[#7B7266] font-medium">
+	                                    Email address
 	                                </div>
                                 <div
                                     class="text-sm font-mono text-resin-charcoal mt-1"
@@ -398,9 +392,9 @@
                                     {session?.user.email ?? "—"}
                                 </div>
                             </div>
-                            <div class="border-t border-resin-forest/5 pt-3">
-	                                <div class="text-xs text-resin-earth/60 font-semibold">
-	                                    Member Since
+                            <div class="border-t border-[rgba(37,35,31,0.08)] pt-3">
+	                                <div class="text-xs text-[#7B7266] font-medium">
+	                                    Member since
 	                                </div>
                                 <div class="text-sm text-resin-charcoal mt-1">
                                     {formatDate(
@@ -415,14 +409,14 @@
                     <!-- Storage Info -->
                     <section>
                         <h3
-                            class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3"
+                            class="text-xs font-medium text-[#7B7266] mb-3"
                         >
                             Storage
                         </h3>
                         <div
-                            class="bg-white/50 rounded-xl p-4 border border-resin-forest/5"
+                            class="bg-[#FDFBF7] rounded-xl p-4 border border-[rgba(37,35,31,0.08)]"
                         >
-                            <p class="text-sm text-resin-charcoal/80">
+                            <p class="text-sm text-[#5E554A]">
                                 All your notes and sessions are stored in Supabase
                                 with row-level security and encrypted in transit
                                 and at rest. We never sell your data or share your
@@ -434,21 +428,21 @@
             {:else if activeCategory === "preferences"}
                 <!-- Preferences Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
-                        Work Preferences
+                        Work preferences
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Customize how Resin organizes your deep work
                     </p>
                 </div>
 
                 <div class="overflow-y-auto flex-1 p-6 custom-scrollbar">
                     {#if profileSettingsLoadFailed}
-                        <p class="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                        <p class="mb-6 rounded-lg border border-resin-amber/30 bg-resin-amber/10 p-3 text-sm text-[#9A5F2B]" role="alert">
                             Preferences could not be loaded completely. Reload before saving so existing availability and privacy settings are not overwritten with defaults.
                         </p>
                     {/if}
@@ -461,40 +455,40 @@
                         <!-- Weekly Availability -->
                         <section>
                             <h3
-                                class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-4"
+                                class="text-xs font-medium text-[#7B7266] mb-4"
                             >
-                                Weekly Availability
+                                Weekly availability
                             </h3>
-                            <p class="text-sm text-resin-earth/60 mb-6">
+                            <p class="text-sm text-[#7B7266] mb-6">
                                 Set your availability for each day. Plans will schedule within these windows.
                             </p>
                             <div class="space-y-3">
                                 {#each ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as day, index}
-                                    <div class="bg-white/40 rounded-xl p-4 border border-resin-forest/5 hover:border-resin-forest/15 transition-all">
+                                    <div class="bg-[#FDFBF7] rounded-xl px-4 py-3 border border-[rgba(37,35,31,0.08)]">
                                         <div class="flex items-center gap-4">
                                             <div class="w-20 flex-shrink-0">
-                                                <p class="font-semibold text-resin-charcoal text-sm">{day}</p>
+                                                <p class="font-medium text-resin-charcoal text-sm">{day}</p>
                                             </div>
                                             <div class="flex-1 flex items-center gap-3">
                                                 <div class="flex items-center gap-2">
-                                                    <label for="start_{index}" class="text-xs text-resin-earth/70">From:</label>
+                                                    <label for="start_{index}" class="text-xs text-[#7B7266]">From</label>
                                                     <input
                                                         type="time"
                                                         id="start_{index}"
                                                         name="availability_start_{index}"
                                                         value={getAvailabilityTime(profile?.availability_schedule?.[index]?.start ?? 16, 'start')}
-                                                        class="w-28 px-4 py-2 bg-white border border-resin-forest/20 rounded-lg focus:outline-none focus:border-resin-forest/30 text-resin-charcoal font-medium text-base"
+                                                        class="w-28 px-4 py-2 bg-white border border-[rgba(37,35,31,0.08)] rounded-lg focus:outline-none focus:border-resin-amber text-resin-charcoal font-medium text-base"
                                                     />
                                                 </div>
-                                                <div class="text-resin-earth/40">→</div>
+                                                <span class="text-[#7B7266]" aria-hidden="true">–</span>
                                                 <div class="flex items-center gap-2">
-                                                    <label for="end_{index}" class="text-xs text-resin-earth/70">To:</label>
+                                                    <label for="end_{index}" class="text-xs text-[#7B7266]">To</label>
                                                     <input
                                                         type="time"
                                                         id="end_{index}"
                                                         name="availability_end_{index}"
                                                         value={getAvailabilityTime(profile?.availability_schedule?.[index]?.end ?? 22, 'end')}
-                                                        class="w-28 px-4 py-2 bg-white border border-resin-forest/20 rounded-lg focus:outline-none focus:border-resin-forest/30 text-resin-charcoal font-medium text-base"
+                                                        class="w-28 px-4 py-2 bg-white border border-[rgba(37,35,31,0.08)] rounded-lg focus:outline-none focus:border-resin-amber text-resin-charcoal font-medium text-base"
                                                     />
                                                 </div>
                                             </div>
@@ -507,9 +501,9 @@
                         <!-- Widget Settings -->
                         <section class="pt-6">
                             <h3
-                                class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-4"
+                                class="text-xs font-medium text-[#7B7266] mb-4"
                             >
-                                App Settings
+                                App settings
                             </h3>
                             <label
                                 class="flex items-start gap-4 cursor-pointer group"
@@ -524,17 +518,17 @@
                                         checked={profile?.widget_enabled ?? true}
                                     />
                                     <div
-                                        class="w-11 h-6 bg-resin-earth/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-resin-forest shadow-inner"
+                                        class="w-11 h-6 bg-resin-earth/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-[rgba(37,35,31,0.12)] after:border after:rounded-full after:h-5 after:w-5 after:transition-transform peer-checked:bg-resin-forest transition-colors duration-150 after:duration-150 after:ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     ></div>
                                 </div>
                                 <div class="space-y-1 flex-1">
                                     <div
-                                        class="text-sm font-semibold text-resin-charcoal group-hover:text-resin-forest transition-colors"
+                                        class="text-sm font-medium text-resin-charcoal group-hover:text-resin-forest transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     >
-                                        Show Next Plan Widget
+                                        Show next plan widget
                                     </div>
                                     <p
-                                        class="text-xs text-resin-earth/70 font-light leading-relaxed"
+                                        class="text-xs text-[#7B7266] leading-relaxed"
                                     >
                                         Enable or disable the home screen widget
                                         showing your next upcoming Amber plan.
@@ -554,17 +548,17 @@
                                         checked={profile?.sync_notes === true}
                                     />
                                     <div
-                                        class="w-11 h-6 bg-resin-earth/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-resin-forest shadow-inner"
+                                        class="w-11 h-6 bg-resin-earth/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-[rgba(37,35,31,0.12)] after:border after:rounded-full after:h-5 after:w-5 after:transition-transform peer-checked:bg-resin-forest transition-colors duration-150 after:duration-150 after:ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     ></div>
                                 </div>
                                 <div class="space-y-1 flex-1">
                                     <div
-                                        class="text-sm font-semibold text-resin-charcoal group-hover:text-resin-forest transition-colors"
+                                        class="text-sm font-medium text-resin-charcoal group-hover:text-resin-forest transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     >
-                                        Share Note Context with API Clients
+                                        Share note context with API clients
                                     </div>
                                     <p
-                                        class="text-xs text-resin-earth/70 font-light leading-relaxed"
+                                        class="text-xs text-[#7B7266] leading-relaxed"
                                     >
                                         Allow personal access tokens to include
                                         recent Amber note text in schedule API
@@ -576,31 +570,19 @@
 
                         <!-- Save Button -->
                         <div
-                            class="border-t border-resin-forest/5 pt-6 flex items-center justify-between gap-4"
+                            class="border-t border-[rgba(37,35,31,0.08)] pt-6 flex items-center justify-between gap-4"
                         >
                             <div class="min-h-6">
                                 {#if successMessage}
                                     <span
                                         transition:fade
-                                        class="text-sm font-bold text-resin-forest flex items-center gap-2"
+                                        class="text-sm font-medium text-resin-forest flex items-center gap-2"
                                     >
-                                        <svg
-                                            class="w-4 h-4"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="3"
-                                                d="M5 13l4 4L19 7"
-                                            ></path>
-                                        </svg>
+                                        <Check size={16} strokeWidth={1.5} />
                                         {successMessage}
                                     </span>
                                 {:else if settingsError}
-                                    <span class="text-sm font-semibold text-red-700" role="alert">
+                                    <span class="text-sm font-medium text-[#B4473C]" role="alert">
                                         {settingsError}
                                     </span>
                                 {/if}
@@ -608,7 +590,7 @@
                             <button
                                 type="submit"
                                 disabled={loading || profileSettingsLoadFailed}
-                                class="px-6 py-2.5 bg-resin-forest text-white rounded-xl font-bold text-sm hover:bg-resin-charcoal transition-all shadow-sm disabled:opacity-50 flex items-center gap-2"
+                                class="h-10 px-5 bg-resin-forest text-white rounded-lg font-medium text-sm hover:bg-resin-charcoal transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
                             >
                                 {#if loading}
                                     <svg
@@ -631,7 +613,7 @@
                                         ></path>
                                     </svg>
                                 {/if}
-                                Save Changes
+                                Save changes
                             </button>
                         </div>
                     </form>
@@ -639,14 +621,14 @@
             {:else if activeCategory === "friends"}
                 <!-- Friends Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
                         Friends
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Connect with other Resin users to share progress
                     </p>
                 </div>
@@ -655,24 +637,24 @@
                     class="overflow-y-auto flex-1 p-6 space-y-6 custom-scrollbar"
                 >
                     {#if friendActionError}
-                        <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+                        <p class="rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]" role="alert">
                             {friendActionError}
                         </p>
                     {/if}
                     {#if friendsLoadFailed}
-                        <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                        <p class="rounded-lg border border-resin-amber/30 bg-resin-amber/10 p-3 text-sm text-[#9A5F2B]" role="alert">
                             Friends and pending requests could not be loaded completely. Reload before assuming a connection or request is absent.
                         </p>
                     {/if}
                     <!-- Add Friend Section -->
                     <section
-                        class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                        class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                     >
                         <h3
-                            class="font-semibold text-resin-charcoal mb-4 flex items-center gap-2"
+                            class="font-medium text-resin-charcoal mb-4 flex items-center gap-2"
                         >
-                            <span>➕</span>
-                            Add a Friend
+                            <UserPlus size={16} strokeWidth={1.5} class="text-[#7B7266]" />
+                            Add a friend
                         </h3>
                         <form
                             method="POST"
@@ -683,7 +665,7 @@
                                 return async ({ result, update }) => {
                                     loading = false;
                                     if (result.type === "success" && result.data?.success === true) {
-                                        successMessage = "Friend request sent!";
+                                        successMessage = "Friend request sent";
                                         setTimeout(() => {
                                             successMessage = "";
                                         }, 3000);
@@ -700,23 +682,23 @@
                             <div>
                                 <label
                                     for="friend_email"
-                                    class="block text-sm font-semibold text-resin-charcoal mb-2"
+                                    class="block text-sm font-medium text-resin-charcoal mb-2"
                                 >
-                                    Email Address
+                                    Email address
                                 </label>
                                 <input
                                     type="email"
                                     id="friend_email"
                                     name="friend_email"
-                                    placeholder="Enter friend's email"
-                                    class="w-full px-4 py-3 bg-white/70 border border-resin-forest/10 rounded-xl focus:outline-none focus:border-resin-forest/30 focus:bg-white transition-all text-resin-charcoal placeholder-resin-earth/40"
+                                    placeholder="Email"
+                                    class="w-full h-10 px-3 bg-white border border-[rgba(37,35,31,0.12)] rounded-lg focus:outline-none focus:border-resin-amber transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] text-resin-charcoal placeholder-[#7B7266]"
                                     required
                                 />
                             </div>
                             <button
                                 type="submit"
                                 disabled={loading}
-                                class="w-full px-4 py-3 bg-resin-forest text-white rounded-xl font-bold text-sm hover:bg-resin-charcoal transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                                class="w-full h-10 px-4 bg-resin-forest text-white rounded-lg font-medium text-sm hover:bg-resin-charcoal transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
                             >
                                 {#if loading}
                                     <svg
@@ -739,12 +721,12 @@
                                         ></path>
                                     </svg>
                                 {/if}
-                                Send Friend Request
+                                Send friend request
                             </button>
                             {#if successMessage}
                                 <div
                                     transition:fade
-                                    class="p-3 bg-resin-forest/10 border border-resin-forest/20 text-resin-forest text-sm font-semibold rounded-lg"
+                                    class="p-3 bg-resin-forest/10 border border-[rgba(37,35,31,0.08)] text-resin-forest text-sm font-medium rounded-lg"
                                 >
                                     {successMessage}
                                 </div>
@@ -754,25 +736,25 @@
 
                     <!-- Friends List -->
                     <section
-                        class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                        class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                     >
                         <h3
-                            class="font-semibold text-resin-charcoal mb-4 flex items-center gap-2"
+                            class="font-medium text-resin-charcoal mb-4 flex items-center gap-2"
                         >
-                            <span>👥</span>
-                            Your Friends
+                            <Users size={16} strokeWidth={1.5} class="text-[#7B7266]" />
+                            Your friends
                         </h3>
                         {#if friends.length > 0}
                             <div class="space-y-2">
                                 {#each friends as friend (friend.id)}
                                     <div
-                                        class="flex items-center justify-between p-3 bg-white rounded-lg border border-resin-forest/5 hover:border-resin-forest/10 transition-colors"
+                                        class="flex items-center justify-between p-3 bg-white rounded-lg border border-[rgba(37,35,31,0.08)] hover:border-[rgba(37,35,31,0.16)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     >
                                         <div>
-                                            <p class="text-sm font-semibold text-resin-charcoal">
+                                            <p class="text-sm font-medium text-resin-charcoal">
                                                 {friend.displayName}
                                             </p>
-                                            <p class="text-xs text-resin-earth/60">
+                                            <p class="text-xs text-[#7B7266]">
                                                 Friends since {new Date(friend.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                             </p>
                                         </div>
@@ -806,7 +788,7 @@
                                             <button
                                                 type="submit"
                                                 disabled={removingFriendId !== null}
-                                                class="px-3 py-1.5 text-xs font-bold text-red-600 bg-red-400/10 border border-red-400/20 rounded-lg hover:bg-red-400/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                                                class="px-3 py-1.5 text-xs font-medium text-[#B4473C] bg-[#B4473C]/5 border border-[#B4473C]/20 rounded-lg hover:bg-[#B4473C]/10 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 {removingFriendId === friend.id ? "Removing…" : "Remove"}
                                             </button>
@@ -816,13 +798,13 @@
                             </div>
                         {:else if !friendsLoadFailed}
                             <div
-                                class="bg-white/50 rounded-lg p-8 border border-dashed border-resin-forest/10 text-center"
+                                class="bg-[#FDFBF7] rounded-lg p-8 border border-dashed border-[rgba(37,35,31,0.08)] text-center"
                             >
                                 <p class="text-sm text-resin-charcoal font-medium">
                                     No friends yet
                                 </p>
-                                <p class="text-xs text-resin-earth/60 mt-1">
-                                    Send a friend request to get started!
+                                <p class="text-xs text-[#7B7266] mt-1">
+                                    Send a friend request by email to connect
                                 </p>
                             </div>
                         {/if}
@@ -831,13 +813,13 @@
                     <!-- Incoming Friend Requests -->
                     {#if incomingRequests.length > 0}
                         <section
-                            class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                            class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                         >
                             <h3
-                                class="font-semibold text-resin-charcoal mb-4 flex items-center gap-2"
+                                class="font-medium text-resin-charcoal mb-4 flex items-center gap-2"
                             >
-                                <span>📩</span>
-                                Friend Requests
+                                <Inbox size={16} strokeWidth={1.5} class="text-[#7B7266]" />
+                                Friend requests
                             </h3>
                             <div class="space-y-3">
                                 {#each incomingRequests as request (request.id)}
@@ -845,10 +827,10 @@
                                         class="flex items-center justify-between p-4 bg-resin-amber/5 rounded-lg border border-resin-amber/20"
                                     >
                                         <div>
-                                            <p class="text-sm font-semibold text-resin-charcoal">
+                                            <p class="text-sm font-medium text-resin-charcoal">
                                                 {request.fromDisplayName}
                                             </p>
-                                            <p class="text-xs text-resin-earth/60">
+                                            <p class="text-xs text-[#7B7266]">
                                                 sent {new Date(request.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                             </p>
                                         </div>
@@ -862,7 +844,7 @@
                                                     return async ({ result, update }) => {
                                                         friendRequestActionId = null;
                                                         if (result.type === "success" && result.data?.success === true) {
-                                                            successMessage = "Friend request accepted!";
+                                                            successMessage = "Friend request accepted";
                                                             setTimeout(() => {
                                                                 successMessage = "";
                                                             }, 3000);
@@ -880,7 +862,7 @@
                                                 <button
                                                     type="submit"
                                                     disabled={friendRequestActionId !== null}
-                                                    class="px-3 py-1.5 text-xs font-bold text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                                                    class="px-3 py-1.5 text-xs font-medium text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     {friendRequestActionId === request.id ? "Working…" : "Accept"}
                                                 </button>
@@ -912,7 +894,7 @@
                                                 <button
                                                     type="submit"
                                                     disabled={friendRequestActionId !== null}
-                                                    class="px-3 py-1.5 text-xs font-bold text-resin-earth/60 bg-resin-earth/5 hover:bg-resin-earth/10 rounded-lg transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                                                    class="px-3 py-1.5 text-xs font-medium text-[#7B7266] bg-resin-earth/5 hover:bg-resin-earth/10 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     {friendRequestActionId === request.id ? "Working…" : "Reject"}
                                                 </button>
@@ -927,24 +909,24 @@
                     <!-- Outgoing Friend Requests -->
                     {#if outgoingRequests.length > 0}
                         <section
-                            class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                            class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                         >
                             <h3
-                                class="font-semibold text-resin-charcoal mb-4 flex items-center gap-2"
+                                class="font-medium text-resin-charcoal mb-4 flex items-center gap-2"
                             >
-                                <span>⏳</span>
-                                Pending Requests Sent
+                                <Clock size={16} strokeWidth={1.5} class="text-[#7B7266]" />
+                                Sent requests
                             </h3>
                             <div class="space-y-2">
                                 {#each outgoingRequests as request (request.id)}
                                     <div
-                                        class="flex items-center justify-between p-3 bg-white rounded-lg border border-resin-forest/5 hover:border-resin-forest/10 transition-colors"
+                                        class="flex items-center justify-between p-3 bg-white rounded-lg border border-[rgba(37,35,31,0.08)] hover:border-[rgba(37,35,31,0.16)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     >
                                         <div>
-                                            <p class="text-sm font-semibold text-resin-charcoal">
+                                            <p class="text-sm font-medium text-resin-charcoal">
                                                 {request.toDisplayName}
                                             </p>
-                                            <p class="text-xs text-resin-earth/60">
+                                            <p class="text-xs text-[#7B7266]">
                                                 sent {new Date(request.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                                             </p>
                                         </div>
@@ -974,7 +956,7 @@
                                             <button
                                                 type="submit"
                                                 disabled={friendRequestActionId !== null}
-                                                class="px-3 py-1.5 text-xs font-bold text-resin-earth/60 bg-resin-earth/5 hover:bg-resin-earth/10 rounded-lg transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                                                class="px-3 py-1.5 text-xs font-medium text-[#7B7266] bg-resin-earth/5 hover:bg-resin-earth/10 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 {friendRequestActionId === request.id ? "Canceling…" : "Cancel"}
                                             </button>
@@ -988,14 +970,14 @@
             {:else if activeCategory === "integrations"}
                 <!-- Integrations Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
                         Integrations
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Connect external services to Resin
                     </p>
                 </div>
@@ -1005,11 +987,11 @@
                 >
                     <!-- Google Calendar -->
                     <section
-                        class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                        class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                     >
                         <div class="flex items-start gap-4">
                             <div
-                                class="w-12 h-12 rounded-xl bg-white border border-resin-forest/5 shadow-sm flex items-center justify-center flex-shrink-0"
+                                class="w-12 h-12 rounded-xl bg-white border border-[rgba(37,35,31,0.08)] flex items-center justify-center flex-shrink-0"
                             >
                                 <svg class="w-6 h-6" viewBox="0 0 24 24">
                                     <path
@@ -1032,15 +1014,15 @@
                             </div>
                             <div class="flex-1">
                                 <h3
-                                    class="font-semibold text-resin-charcoal mb-1"
+                                    class="font-medium text-resin-charcoal mb-1"
                                 >
                                     Google Calendar
                                 </h3>
-                                <p class="text-sm text-resin-earth/70 mb-4">
-                                    Find perfect focus windows in your calendar
+                                <p class="text-sm text-[#7B7266] mb-4">
+                                    Find open focus windows in your calendar
                                 </p>
                                 {#if calendarConnectionError}
-                                    <p class="text-sm text-red-600 mb-4" role="alert">
+                                    <p class="text-sm text-[#B4473C] mb-4" role="alert">
                                         {calendarConnectionError}
                                     </p>
                                 {/if}
@@ -1051,7 +1033,7 @@
                                 >
                                     <button
                                         type="submit"
-                                        class="px-4 py-2 bg-resin-charcoal text-white rounded-lg text-sm font-bold hover:bg-resin-forest transition-all"
+                                        class="px-4 py-2 bg-resin-charcoal text-white rounded-lg text-sm font-medium hover:bg-resin-forest transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     >
                                         Reconnect
                                     </button>
@@ -1062,16 +1044,12 @@
 
                     <!-- Resin Web Shield Extension -->
                     <section
-                        class="bg-resin-charcoal text-white rounded-xl p-6 shadow-xl relative overflow-hidden group"
+                        class="bg-resin-charcoal text-white rounded-xl p-6 relative overflow-hidden"
                     >
-                        <div
-                            class="absolute -right-12 -bottom-12 w-48 h-48 bg-resin-amber/5 rounded-full blur-3xl group-hover:bg-resin-amber/10 transition-all duration-1000"
-                        ></div>
-
                         <div class="relative z-10">
                             <div class="flex items-start gap-4 mb-6">
                                 <div
-                                    class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center flex-shrink-0"
+                                    class="w-12 h-12 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center flex-shrink-0"
                                 >
                                     <img
                                         src="/resinext-logo.png"
@@ -1080,12 +1058,12 @@
                                     />
                                 </div>
                                 <div class="flex-1">
-                                    <h3 class="font-bold text-lg mb-1">
-                                        Resin Web Shield Extension
+                                    <h3 class="font-medium text-lg mb-1">
+                                        Resin Web Shield extension
                                     </h3>
                                     <p class="text-sm text-white/60">
-                                        Enforce focus across your browser and
-                                        sync sessions.
+                                        Block distracting sites in your browser and
+                                        sync sessions
                                     </p>
                                 </div>
                             </div>
@@ -1094,35 +1072,35 @@
                             <div class="space-y-4 mb-8">
                                 <div class="flex items-center gap-3">
                                     <div
-                                        class="w-5 h-5 rounded-full bg-resin-amber text-white text-[10px] font-bold flex items-center justify-center"
+                                        class="w-5 h-5 rounded-md bg-white/10 text-white/80 text-xs font-medium tabular-nums flex items-center justify-center"
                                     >
                                         1
                                     </div>
                                     <p class="text-xs text-white/80">
-                                        <span class="font-bold"
+                                        <span class="font-medium"
                                             >Clone repo:</span
                                         > zachmb/resinext
                                     </p>
                                 </div>
                                 <div class="flex items-center gap-3">
                                     <div
-                                        class="w-5 h-5 rounded-full bg-resin-amber text-white text-[10px] font-bold flex items-center justify-center"
+                                        class="w-5 h-5 rounded-md bg-white/10 text-white/80 text-xs font-medium tabular-nums flex items-center justify-center"
                                     >
                                         2
                                     </div>
                                     <p class="text-xs text-white/80">
-                                        <span class="font-bold">Build:</span> npm
+                                        <span class="font-medium">Build:</span> npm
                                         install && npm run build
                                     </p>
                                 </div>
                                 <div class="flex items-center gap-3">
                                     <div
-                                        class="w-5 h-5 rounded-full bg-resin-amber text-white text-[10px] font-bold flex items-center justify-center"
+                                        class="w-5 h-5 rounded-md bg-white/10 text-white/80 text-xs font-medium tabular-nums flex items-center justify-center"
                                     >
                                         3
                                     </div>
                                     <p class="text-xs text-white/80">
-                                        <span class="font-bold">Load:</span> Use
+                                        <span class="font-medium">Load:</span> Use
                                         "Load Unpacked" on the /dist folder
                                     </p>
                                 </div>
@@ -1130,13 +1108,13 @@
 
                             <div class="bg-white/5 rounded-xl p-4 mb-6">
                                 <p
-                                    class="text-[10px] font-bold text-resin-amber uppercase tracking-widest mb-2"
+                                    class="text-xs font-medium text-white/70 mb-2"
                                 >
-                                    OAuth Redirect URI
+                                    OAuth redirect URI
                                 </p>
                                 <div class="flex items-center gap-2">
                                     <code
-                                        class="flex-1 text-[10px] font-mono text-white/60 truncate"
+                                        class="flex-1 text-xs font-mono text-white/60 truncate"
 	                                        >https://vqzaadhoccgtywewtkrm.supabase.co/auth/v1/callback</code
                                     >
                                     <button
@@ -1144,14 +1122,14 @@
                                             navigator.clipboard.writeText(
 	                                                "https://vqzaadhoccgtywewtkrm.supabase.co/auth/v1/callback",
                                             )}
-                                        class="text-[10px] font-bold text-white/40 hover:text-white transition-colors uppercase"
+                                        class="text-xs font-medium text-white/60 hover:text-white transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     >
                                         Copy
                                     </button>
                                 </div>
-                                <p class="text-[9px] text-white/40 mt-2 italic">
+                                <p class="text-xs text-white/60 mt-2">
                                     Add this to your Supabase "Allowed Redirect
-                                    URLs" for Google Sign-In.
+                                    URLs" for Google sign-in
                                 </p>
                             </div>
 
@@ -1162,13 +1140,13 @@
                                         "_blank",
                                         "noopener,noreferrer",
                                     )}
-                                class="w-full py-3 bg-white text-resin-charcoal rounded-xl font-bold text-sm hover:bg-resin-amber hover:text-white transition-all shadow-lg active:scale-95"
+                                class="w-full h-10 bg-white text-resin-charcoal rounded-lg font-medium text-sm hover:bg-[#EFE9DF] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]"
                             >
-                                View Repository →
+                                View repository
                             </button>
                             {:else}
-                            <div class="rounded-xl border border-resin-amber/20 bg-white/5 p-5 mb-6">
-                                <p class="text-xs font-bold uppercase tracking-widest text-resin-amber mb-2">
+                            <div class="rounded-xl border border-white/10 bg-white/5 p-4 mb-6">
+                                <p class="text-xs font-medium text-white/70 mb-2">
                                     In review
                                 </p>
                                 <p class="text-sm text-white/70 leading-relaxed">
@@ -1177,9 +1155,9 @@
                             </div>
                             <a
                                 href="/extension"
-                                class="block w-full py-3 bg-white text-resin-charcoal rounded-xl font-bold text-sm text-center hover:bg-resin-amber hover:text-white transition-all shadow-lg active:scale-95"
+                                class="flex items-center justify-center w-full h-10 bg-white text-resin-charcoal rounded-lg font-medium text-sm text-center hover:bg-[#EFE9DF] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]"
                             >
-                                Learn More →
+                                Learn more
                             </a>
                             {/if}
                         </div>
@@ -1187,22 +1165,22 @@
 
                     <!-- Command Automations -->
                     <section
-                        class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                        class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                     >
                         <div class="mb-6">
                             <h3
-                                class="font-semibold text-resin-charcoal mb-2"
+                                class="font-medium text-resin-charcoal mb-2"
                             >
-                                Command Automations
+                                Command automations
                             </h3>
-                            <p class="text-sm text-resin-earth/70 mb-4">
+                            <p class="text-sm text-[#7B7266] mb-4">
                                 Connect external services to your notes. Use <code class="bg-resin-earth/5 px-1.5 py-0.5 rounded text-xs font-mono">claw: [service]</code> syntax in your notes to trigger integrations like email, Slack, Discord, and more.
                                 New integrations stay paused until you explicitly enable them.
                             </p>
                         </div>
 
                         {#if commandConfigsLoadFailed}
-                            <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                            <p class="rounded-lg border border-resin-amber/30 bg-resin-amber/10 p-3 text-sm text-[#9A5F2B]" role="alert">
                                 Saved integrations could not be loaded. Reload before changing credentials or assuming an integration is inactive.
                             </p>
                         {:else}
@@ -1210,17 +1188,17 @@
                             {#each commandTypes as cmdType}
                                 {@const existingConfig = getCommandConfig(cmdType.type)}
                                 <div
-                                    class="flex items-center justify-between p-3 bg-white rounded-lg border border-resin-forest/5 hover:border-resin-forest/10 transition-colors"
+                                    class="flex items-center justify-between p-3 bg-white rounded-lg border border-[rgba(37,35,31,0.08)] hover:border-[rgba(37,35,31,0.16)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                 >
                                     <div class="flex items-center gap-3 flex-1 min-w-0">
-                                        <span class="text-lg w-8 flex-shrink-0">{cmdType.icon}</span>
+                                        <cmdType.icon size={16} strokeWidth={1.5} class="w-4 flex-shrink-0 text-[#7B7266]" />
                                         <div class="flex-1 min-w-0">
-                                            <div class="font-semibold text-sm text-resin-charcoal">
+                                            <div class="font-medium text-sm text-resin-charcoal">
                                                 {cmdType.label}
                                             </div>
-                                            <div class="text-xs text-resin-earth/60">
+                                            <div class="text-xs text-[#7B7266]">
                                                 {existingConfig
-                                                    ? existingConfig.enabled ? '✓ Active' : 'Paused'
+                                                    ? existingConfig.enabled ? 'Active' : 'Paused'
                                                     : 'Not configured'}
                                             </div>
                                         </div>
@@ -1255,7 +1233,7 @@
                                                 <button
                                                     type="submit"
                                                     disabled={commandConfigAction !== null}
-                                                    class="px-3 py-1.5 text-xs font-bold text-resin-earth bg-resin-earth/10 hover:bg-resin-earth/20 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                                    class="px-3 py-1.5 text-xs font-medium text-resin-earth bg-resin-earth/10 hover:bg-resin-earth/20 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     {commandConfigAction === "toggle" ? "Updating…" : existingConfig.enabled ? 'Pause' : 'Enable'}
                                                 </button>
@@ -1264,29 +1242,29 @@
                                         <button
                                             type="button"
                                             onclick={() => startEditingCommand(cmdType.type)}
-                                            class="px-3 py-1.5 text-xs font-bold text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors"
+                                            class="px-3 py-1.5 text-xs font-medium text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                         >
-                                            {existingConfig ? 'Edit' : 'Setup'}
+                                            {existingConfig ? 'Edit' : 'Set up'}
                                         </button>
                                     </div>
                                 </div>
 
                                 {#if editingCommandType === cmdType.type}
                                     <div
-                                        class="p-4 bg-resin-amber/5 rounded-lg border border-resin-amber/20 mt-3 space-y-3"
+                                        class="p-4 bg-[#EFE9DF]/60 rounded-lg border border-[rgba(37,35,31,0.08)] mt-2 space-y-3"
                                     >
-                                        <h4 class="font-semibold text-sm text-resin-charcoal">
+                                        <h4 class="font-medium text-sm text-resin-charcoal">
                                             Configure {cmdType.label}
                                         </h4>
 
                                         {#if existingConfig && !existingConfig.enabled}
-                                            <p class="text-xs text-resin-earth/65">
+                                            <p class="text-xs text-[#7B7266]">
                                                 This integration is paused. Saving credentials will not enable it.
                                             </p>
                                         {/if}
 
                                         {#if commandConfigError}
-                                            <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+                                            <p class="rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]" role="alert">
                                                 {commandConfigError}
                                             </p>
                                         {/if}
@@ -1295,7 +1273,7 @@
                                             <div>
 	                                                <label
                                                         for={`command-${cmdType.type}-${field}`}
-	                                                    class="block text-xs font-bold text-resin-earth mb-1"
+	                                                    class="block text-xs font-medium text-resin-earth mb-1"
 	                                                >
                                                     {fieldLabels[field] || field}
                                                 </label>
@@ -1306,10 +1284,10 @@
                                                     placeholder={isSecretField(field) && existingConfig?.configured_fields?.includes(field)
                                                         ? "Leave blank to keep existing"
                                                         : `Enter ${fieldLabels[field] || field}`}
-                                                    class="w-full px-3 py-2 text-sm bg-white border border-resin-forest/20 rounded-lg text-resin-charcoal placeholder-resin-earth/40 focus:outline-none focus:border-resin-forest/30 focus:ring-1 focus:ring-resin-forest/20"
+                                                    class="w-full px-3 py-2 text-sm bg-white border border-[rgba(37,35,31,0.08)] rounded-lg text-resin-charcoal placeholder-[#7B7266] focus:outline-none focus:border-resin-amber focus:ring-1 focus:ring-resin-amber/30"
                                                 />
                                                 {#if isSecretField(field) && existingConfig?.configured_fields?.includes(field)}
-                                                    <p class="mt-1 text-[11px] text-resin-earth/55">
+                                                    <p class="mt-1 text-xs text-[#7B7266]">
                                                         Saved securely. The existing value is hidden and will be kept unless you enter a replacement.
                                                     </p>
                                                 {/if}
@@ -1341,7 +1319,7 @@
                                                 <button
                                                     type="submit"
                                                     disabled={commandConfigAction !== null}
-                                                    class="flex-1 px-3 py-2 text-xs font-bold text-white bg-resin-forest hover:bg-resin-forest/90 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                                    class="flex-1 px-3 py-2 text-xs font-medium text-white bg-resin-forest hover:bg-resin-forest/90 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     {commandConfigAction === "save" ? "Saving…" : "Save"}
                                                 </button>
@@ -1350,7 +1328,7 @@
                                                 type="button"
                                                 onclick={cancelEditing}
                                                 disabled={commandConfigAction !== null}
-                                                class="flex-1 px-3 py-2 text-xs font-bold text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                                class="flex-1 px-3 py-2 text-xs font-medium text-resin-forest bg-resin-forest/10 hover:bg-resin-forest/20 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 Cancel
                                             </button>
@@ -1382,7 +1360,7 @@
                                                     <button
                                                         type="submit"
                                                         disabled={commandConfigAction !== null}
-                                                        class="px-3 py-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                                        class="px-3 py-2 text-xs font-medium text-[#B4473C] bg-[#B4473C]/5 hover:bg-[#B4473C]/10 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
                                                         {commandConfigAction === "delete" ? "Deleting…" : "Delete"}
                                                     </button>
@@ -1399,14 +1377,14 @@
             {:else if activeCategory === "api"}
                 <!-- API Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
                         Developer API
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Access your data programmatically
                     </p>
                 </div>
@@ -1418,17 +1396,17 @@
                     <section>
                         <div class="flex items-center gap-2 mb-4">
                             <h3
-                                class="text-xs font-bold text-resin-forest uppercase tracking-widest"
+                                class="text-xs font-medium text-resin-forest"
                             >
-                                Pro Feature
+                                Pro feature
                             </h3>
                             <span
-                                class="px-2 py-1 bg-resin-forest/10 text-resin-forest text-[10px] font-bold uppercase tracking-wider rounded-full"
+                                class="px-2 py-0.5 bg-resin-forest/10 text-resin-forest text-xs font-medium rounded-md"
                             >
                                 Available
                             </span>
                         </div>
-                        <p class="text-sm text-resin-earth/80 mb-6">
+                        <p class="text-sm text-[#7B7266] mb-6">
                             Generate a Personal Access Token to authorize
                             external applications to read your schedule via API.
                         </p>
@@ -1438,33 +1416,21 @@
                     <section>
                         <button
                             onclick={() => (showDocs = !showDocs)}
-                            class="text-sm font-semibold text-resin-forest hover:text-resin-charcoal transition-colors underline underline-offset-4"
+                            class="text-sm font-medium text-resin-forest hover:text-resin-charcoal transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] underline underline-offset-4"
                         >
-                            {showDocs ? "Hide API Docs" : "View API Docs"}
+                            {showDocs ? "Hide API docs" : "View API docs"}
                         </button>
 
                         {#if showDocs}
                             <div
                                 transition:fade={{ duration: 200 }}
-                                class="bg-white/50 rounded-xl p-6 border border-resin-forest/10 mt-4"
+                                class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)] mt-4"
                             >
                                 <h4
-                                    class="font-bold text-resin-charcoal mb-4 flex items-center gap-2"
+                                    class="font-medium text-resin-charcoal mb-4 flex items-center gap-2"
                                 >
-                                    <svg
-                                        class="w-4 h-4 text-resin-forest"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
-                                            d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
-                                        ></path>
-                                    </svg>
-                                    API Documentation
+                                    <CodeXml size={16} strokeWidth={1.5} class="text-[#7B7266]" />
+                                    API documentation
                                 </h4>
                                 <div class="space-y-4 text-sm">
                                     <div>
@@ -1472,15 +1438,15 @@
                                             class="flex items-center gap-2 mb-2"
                                         >
                                             <span
-                                                class="px-2 py-0.5 bg-resin-charcoal text-white font-bold rounded text-[10px] uppercase"
+                                                class="px-2 py-0.5 bg-resin-charcoal text-white font-medium rounded text-xs"
                                                 >GET</span
                                             >
                                             <code
-                                                class="font-mono text-resin-forest font-semibold"
+                                                class="font-mono text-resin-forest font-medium"
                                                 >/api/schedule</code
                                             >
                                         </div>
-                                        <p class="text-resin-earth/80">
+                                        <p class="text-[#7B7266]">
                                             Retrieve your active Amber Session
                                             blocks as JSON.
                                         </p>
@@ -1493,17 +1459,17 @@
                     <!-- Token Display -->
                     <section>
                         <h3
-                            class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3"
+                            class="text-xs font-medium text-[#7B7266] mb-3"
                         >
-                            Personal Access Token
+                            Personal access token
                         </h3>
                         <div
-                            class="bg-white/50 border border-resin-amber/20 rounded-xl p-4 font-mono text-sm text-resin-charcoal/80 mb-4 break-all max-h-24 overflow-y-auto"
+                            class="bg-[#EFE9DF]/60 border border-[rgba(37,35,31,0.08)] rounded-xl p-4 font-mono text-sm text-[#5E554A] mb-4 break-all max-h-24 overflow-y-auto"
                         >
                             {#if generatedToken}
                                 {generatedToken}
                             {:else}
-                                <span class="text-resin-earth/40 italic"
+                                <span class="text-[#7B7266]"
                                     >Generate a new token to reveal it once. Existing tokens are hidden for safety.</span
                                 >
                             {/if}
@@ -1542,7 +1508,7 @@
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    class="px-6 py-2.5 bg-resin-amber text-resin-charcoal rounded-xl font-bold text-sm hover:bg-resin-amber/90 transition-all shadow-sm disabled:opacity-50 flex items-center gap-2"
+                                    class="h-10 px-5 bg-resin-amber text-resin-charcoal rounded-lg font-medium text-sm hover:bg-resin-amber/90 transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
                                 >
                                     {#if loading}
                                         <svg
@@ -1566,7 +1532,7 @@
                                         </svg>
                                     {/if}
                                     {loading
-                                        ? "Generating..."
+                                        ? "Generating…"
                                         : "Generate New Token"}
                                 </button>
                             </form>
@@ -1600,14 +1566,14 @@
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    class="px-6 py-2.5 bg-white/70 text-resin-earth border border-resin-earth/20 rounded-xl font-bold text-sm hover:bg-white transition-all shadow-sm disabled:opacity-50"
+                                    class="h-10 px-5 bg-[#FDFBF7] text-[#5E554A] border border-[rgba(37,35,31,0.12)] rounded-lg font-medium text-sm hover:bg-[#EFE9DF] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-50"
                                 >
-                                    Revoke Token
+                                    Revoke token
                                 </button>
                             </form>
                         </div>
                         {#if tokenError}
-                            <p class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+                            <p class="mt-3 rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]" role="alert">
                                 {tokenError}
                             </p>
                         {/if}
@@ -1616,14 +1582,14 @@
             {:else if activeCategory === "privacy"}
                 <!-- Privacy Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
-                        Privacy & Security
+                        Privacy and security
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         How we protect your data
                     </p>
                 </div>
@@ -1634,33 +1600,33 @@
                     <!-- Encryption Info -->
                     <section>
                         <h3
-                            class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3"
+                            class="text-xs font-medium text-[#7B7266] mb-3"
                         >
-                            Data Protection
+                            Data protection
                         </h3>
                         <div
-                            class="bg-white/50 rounded-xl p-6 border border-resin-forest/5 space-y-4"
+                            class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)] space-y-4"
                         >
                             <div>
                                 <h4
-                                    class="font-semibold text-resin-charcoal mb-2"
+                                    class="font-medium text-resin-charcoal mb-2"
                                 >
                                     Encrypted &amp; isolated
                                 </h4>
-                                <p class="text-sm text-resin-earth/80">
+                                <p class="text-sm text-[#7B7266]">
                                     Your notes and session data are isolated with
                                     row-level security and encrypted in transit
                                     and at rest. We never sell your data or share
                                     your private content.
                                 </p>
                             </div>
-                            <div class="border-t border-resin-forest/5 pt-4">
+                            <div class="border-t border-[rgba(37,35,31,0.08)] pt-4">
                                 <h4
-                                    class="font-semibold text-resin-charcoal mb-2"
+                                    class="font-medium text-resin-charcoal mb-2"
                                 >
-                                    No Selling Data
+                                    No selling data
                                 </h4>
-                                <p class="text-sm text-resin-earth/80">
+                                <p class="text-sm text-[#7B7266]">
                                     We never sell or share your personal
                                     information with third parties.
                                 </p>
@@ -1671,34 +1637,34 @@
                     <!-- Links -->
                     <section>
                         <h3
-                            class="text-xs font-bold text-resin-earth/40 uppercase tracking-widest mb-3"
+                            class="text-xs font-medium text-[#7B7266] mb-3"
                         >
                             Documentation
                         </h3>
                         <div class="space-y-2">
                             <a
                                 href="/privacy"
-                                class="block p-4 bg-white/50 rounded-xl border border-resin-forest/5 hover:border-resin-forest/20 transition-all"
+                                class="block p-4 bg-[#FDFBF7] rounded-xl border border-[rgba(37,35,31,0.08)] hover:border-[rgba(37,35,31,0.16)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                             >
                                 <div
-                                    class="font-semibold text-resin-charcoal mb-1"
+                                    class="font-medium text-resin-charcoal mb-1"
                                 >
-                                    Privacy Policy
+                                    Privacy policy
                                 </div>
-                                <p class="text-xs text-resin-earth/60">
+                                <p class="text-xs text-[#7B7266]">
                                     Learn how we use and protect your data
                                 </p>
                             </a>
                             <a
                                 href="/terms"
-                                class="block p-4 bg-white/50 rounded-xl border border-resin-forest/5 hover:border-resin-forest/20 transition-all"
+                                class="block p-4 bg-[#FDFBF7] rounded-xl border border-[rgba(37,35,31,0.08)] hover:border-[rgba(37,35,31,0.16)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                             >
                                 <div
-                                    class="font-semibold text-resin-charcoal mb-1"
+                                    class="font-medium text-resin-charcoal mb-1"
                                 >
-                                    Terms of Service
+                                    Terms of service
                                 </div>
-                                <p class="text-xs text-resin-earth/60">
+                                <p class="text-xs text-[#7B7266]">
                                     Our terms and conditions
                                 </p>
                             </a>
@@ -1707,31 +1673,31 @@
 
                     <section>
                         <h3
-                            class="text-xs font-bold text-red-500/70 uppercase tracking-widest mb-3"
+                            class="text-xs font-medium text-[#B4473C] mb-3"
                         >
-                            Account Deletion
+                            Account deletion
                         </h3>
                         <div
-                            class="bg-red-50/80 rounded-xl p-6 border border-red-200/70 space-y-4"
+                            class="bg-[#B4473C]/5 rounded-xl p-6 border border-[#B4473C]/20 space-y-4"
                         >
                             <div>
-                                <h4 class="font-semibold text-red-950 mb-2">
+                                <h4 class="font-medium text-resin-charcoal mb-2">
                                     Delete your Resin account
                                 </h4>
-                                <p class="text-sm text-red-900/80">
+                                <p class="text-sm text-[#5E554A]">
                                     This permanently removes your account,
                                     profile, devices, focus history, friend
                                     links, integrations, and saved Resin data.
                                     There is no shame exit: if Resin is not
                                     helping, you can leave cleanly.
                                 </p>
-                                <p class="mt-3 text-xs text-red-900/70">
+                                <p class="mt-3 text-xs text-[#5E554A]">
                                     Apple subscriptions are managed separately:
                                     if you have Resin Pro, cancel it in iPhone
-                                    Settings → your name → Subscriptions.
-                                    Need help? Email support@noteresin.com.
+                                    Settings, then your name, then Subscriptions.
+                                    Need help? Email support@noteresin.com
                                 </p>
-                                <p class="mt-3 text-xs font-semibold text-red-950">
+                                <p class="mt-3 text-xs font-medium text-resin-charcoal">
                                     Groups and boards you created—including their shared notes and session history—will be deleted for every member.
                                 </p>
                             </div>
@@ -1756,7 +1722,7 @@
                             >
                                 <label class="block">
                                     <span
-                                        class="text-xs font-semibold text-red-950/70"
+                                        class="text-xs font-medium text-[#5E554A]"
                                     >
                                         Type DELETE to confirm
                                     </span>
@@ -1765,29 +1731,29 @@
                                         bind:value={deleteConfirmation}
                                         autocomplete="off"
                                         placeholder="DELETE"
-                                        class="mt-1 w-full rounded-lg border border-red-200 bg-white/80 px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                                        class="mt-1 w-full rounded-lg border border-[#B4473C]/20 bg-[#FDFBF7] px-3 py-2 text-sm text-resin-charcoal focus:outline-none focus:ring-2 focus:ring-[#B4473C]/30"
                                     />
                                 </label>
-                                <label class="flex items-start gap-2 text-xs text-red-950/80">
+                                <label class="flex items-start gap-2 text-xs text-[#5E554A]">
                                     <input
                                         type="checkbox"
                                         name="delete_collaboration_confirmation"
                                         bind:checked={deleteCollaborationConfirmed}
-                                        class="mt-0.5 rounded border-red-300 text-red-700 focus:ring-red-500/30"
+                                        class="mt-0.5 rounded border-[#B4473C]/20 text-[#B4473C] focus:ring-[#B4473C]/30"
                                     />
                                     <span>I understand that shared groups and boards I created will also be permanently deleted.</span>
                                 </label>
                                 {#if accountDeletionError}
-                                    <p class="rounded-lg border border-red-300 bg-white/80 p-3 text-sm text-red-900" role="alert">
+                                    <p class="rounded-lg border border-[#B4473C]/20 bg-[#FDFBF7] p-3 text-sm text-[#B4473C]" role="alert">
                                         {accountDeletionError}
                                     </p>
                                 {/if}
                                 <button
                                     type="submit"
                                     disabled={deleteConfirmation !== "DELETE" || !deleteCollaborationConfirmed || loading}
-                                    class="px-4 py-2 rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                    class="px-4 py-2 rounded-lg bg-[#B4473C] text-white text-sm font-medium hover:bg-[#9C3B31] disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                 >
-                                    {loading ? "Deleting..." : "Permanently delete account"}
+                                    {loading ? "Deleting…" : "Permanently delete account"}
                                 </button>
                             </form>
                         </div>
@@ -1796,15 +1762,15 @@
             {:else if activeCategory === "taste"}
                 <!-- Taste Profile Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
-                        Taste Profile
+                        Taste profile
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
-                        Your emotional landscape and feedback insights
+                    <p class="text-sm text-[#7B7266]">
+                        How your sessions felt, from your reflections
                     </p>
                 </div>
 
@@ -1815,30 +1781,30 @@
                     {#if totalRatings > 0 || topFeelings.length > 0}
                         <section class="grid grid-cols-2 gap-4 mb-4">
                             <div
-                                class="bg-white/50 rounded-xl p-4 border border-resin-forest/5"
+                                class="bg-[#FDFBF7] rounded-xl p-4 border border-[rgba(37,35,31,0.08)]"
                             >
                                 <p
-                                    class="text-xs text-resin-earth/40 font-semibold uppercase tracking-widest mb-2"
+                                    class="text-xs text-[#7B7266] mb-2"
                                 >
-                                    Feedback Logs
+                                    Feedback logs
                                 </p>
                                 <p
-                                    class="text-2xl font-bold text-resin-charcoal"
+                                    class="text-2xl font-medium tabular-nums text-resin-charcoal"
                                 >
                                     {totalRatings}
                                 </p>
                             </div>
                             {#if totalRatings > 0}
                                 <div
-                                    class="bg-white/50 rounded-xl p-4 border border-resin-forest/5"
+                                    class="bg-[#FDFBF7] rounded-xl p-4 border border-[rgba(37,35,31,0.08)]"
                                 >
                                     <p
-                                        class="text-xs text-resin-earth/40 font-semibold uppercase tracking-widest mb-2"
+                                        class="text-xs text-[#7B7266] mb-2"
                                     >
-                                        Avg Rating
+                                        Average rating
                                     </p>
                                     <p
-                                        class="text-2xl font-bold text-resin-amber"
+                                        class="text-2xl font-medium tabular-nums text-resin-charcoal"
                                     >
                                         {avgRating > 0 ? `${avgRating}/5` : "-"}
                                     </p>
@@ -1850,40 +1816,42 @@
                     <!-- Top Feelings -->
                     {#if topFeelings.length > 0}
                         <section
-                            class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                            class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                         >
                             <h3
-                                class="font-semibold text-resin-charcoal mb-4 flex items-center gap-2"
+                                class="font-medium text-resin-charcoal mb-4 flex items-center gap-2"
                             >
-                                <span class="text-lg">✦</span>
-                                Top Feelings
+                                Top feelings
                             </h3>
                             <div class="space-y-3">
                                 {#each topFeelings as [feeling, count]}
+                                    {@const FeelingIcon = feelingIcons[feeling]}
                                     <div class="flex items-center gap-3">
                                         <div
-                                            class="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-lg"
+                                            class="w-8 h-8 rounded-lg bg-[#EFE9DF] flex items-center justify-center text-[#7B7266]"
                                         >
-                                            {feelingIcons[feeling] || "·"}
+                                            {#if FeelingIcon}
+                                                <FeelingIcon size={16} strokeWidth={1.5} />
+                                            {/if}
                                         </div>
                                         <div class="flex-1">
                                             <div
                                                 class="flex justify-between items-center mb-1"
                                             >
                                                 <span
-                                                    class="font-bold text-sm text-resin-charcoal"
+                                                    class="font-medium text-sm text-resin-charcoal"
                                                     >{feeling}</span
                                                 >
                                                 <span
-                                                    class="text-xs text-resin-earth/50"
+                                                    class="text-xs tabular-nums text-[#7B7266]"
                                                     >{count}</span
                                                 >
                                             </div>
                                             <div
-                                                class="w-full bg-resin-forest/10 rounded-full h-1.5 overflow-hidden"
+                                                class="w-full bg-[rgba(37,35,31,0.08)] rounded-full h-1 overflow-hidden"
                                             >
                                                 <div
-                                                    class="bg-gradient-to-r from-resin-amber to-resin-forest h-1.5"
+                                                    class="bg-resin-amber h-1"
                                                     style="width: {(count /
                                                         topFeelings[0][1]) *
                                                         100}%"
@@ -1896,13 +1864,13 @@
                         </section>
                     {:else}
                         <div
-                            class="bg-white/50 rounded-xl p-6 border border-dashed border-resin-forest/10 text-center"
+                            class="bg-[#FDFBF7] rounded-xl p-6 border border-dashed border-[rgba(37,35,31,0.08)] text-center"
                         >
                             <p class="text-sm text-resin-charcoal font-medium">
                                 No feelings logged yet
                             </p>
-                            <p class="text-xs text-resin-earth/60 mt-1">
-                                Reflect on a plan to see your landscape grow.
+                            <p class="text-xs text-[#7B7266] mt-1">
+                                Reflect on a finished plan to log how it felt
                             </p>
                         </div>
                     {/if}
@@ -1910,23 +1878,23 @@
                     <!-- Enjoyed Things -->
                     {#if tasteData?.enjoyedThings && tasteData.enjoyedThings.length > 0}
                         <section
-                            class="bg-white/50 rounded-xl p-6 border border-resin-forest/5"
+                            class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)]"
                         >
-                            <h3 class="font-semibold text-resin-charcoal mb-4">
-                                A History of Joy
+                            <h3 class="font-medium text-resin-charcoal mb-4">
+                                What you enjoyed
                             </h3>
                             <div class="space-y-3 max-h-64 overflow-y-auto">
                                 {#each tasteData.enjoyedThings as item}
                                     <div
-                                        class="bg-white/50 rounded-lg p-3 border border-resin-forest/5"
+                                        class="bg-[#FDFBF7] rounded-lg p-3 border border-[rgba(37,35,31,0.08)]"
                                     >
                                         <p
-                                            class="text-sm text-resin-charcoal italic mb-2"
+                                            class="text-sm text-resin-charcoal mb-2"
                                         >
                                             "{item.text}"
                                         </p>
                                         <span
-                                            class="text-xs text-resin-earth/50"
+                                            class="text-xs text-[#7B7266]"
                                             >{item.date}</span
                                         >
                                     </div>
@@ -1938,14 +1906,14 @@
             {:else if activeCategory === "devices"}
                 <!-- Devices Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
-                        Connected Devices
+                        Connected devices
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Manage your registered devices for focus syncing
                     </p>
                 </div>
@@ -1955,7 +1923,7 @@
                 >
                     {#if deviceActionError}
                         <p
-                            class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+                            class="rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]"
                             role="alert"
                         >
                             {deviceActionError}
@@ -1963,7 +1931,7 @@
                     {/if}
                     {#if deviceTokensLoadFailed}
                         <p
-                            class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                            class="rounded-lg border border-resin-amber/30 bg-resin-amber/10 p-3 text-sm text-[#9A5F2B]"
                             role="alert"
                         >
                             Connected devices could not be loaded. Reload before assuming no other devices have access to focus sync.
@@ -1972,31 +1940,32 @@
                     {#if deviceTokens && deviceTokens.length > 0}
                         <div class="space-y-3">
                             {#each deviceTokens as device (device.id)}
+                                {@const PlatformIcon = getPlatformIcon(device.platform).icon}
                                 <div
-                                    class="bg-white/50 rounded-xl p-4 border border-resin-forest/5 flex items-center justify-between"
+                                    class="bg-[#FDFBF7] rounded-xl p-4 border border-[rgba(37,35,31,0.08)] flex items-center justify-between"
                                 >
                                     <div class="flex items-center gap-4 flex-1">
-                                        <div class="text-2xl">
-                                            {getPlatformIcon(device.platform).icon}
+                                        <div class="w-8 h-8 rounded-lg bg-[#EFE9DF] flex items-center justify-center text-[#7B7266] flex-shrink-0">
+                                            <PlatformIcon size={16} strokeWidth={1.5} />
                                         </div>
                                         <div class="flex-1 min-w-0">
                                             <h3
-                                                class="font-semibold text-resin-charcoal"
+                                                class="font-medium text-resin-charcoal"
                                             >
                                                 {device.device_name ||
                                                     getPlatformIcon(device.platform)
                                                         .label}
                                             </h3>
                                             <p
-                                                class="text-xs text-resin-earth/60"
+                                                class="text-xs text-[#7B7266]"
                                             >
-                                                Last seen:{" "}
+                                                Last seen{" "}
                                                 {formatRelativeTime(
                                                     device.last_used_at
                                                 )}
                                             </p>
                                             <p
-                                                class="text-xs font-semibold {device.is_active && isDeviceRecent(device.last_used_at) ? 'text-resin-forest' : device.is_active ? 'text-resin-amber' : 'text-resin-earth/45'}"
+                                                class="text-xs font-medium {device.is_active && isDeviceRecent(device.last_used_at) ? 'text-resin-forest' : device.is_active ? 'text-[#9A5F2B]' : 'text-[#7B7266]'}"
                                             >
                                                 {device.is_active && isDeviceRecent(device.last_used_at)
                                                     ? "Active recently"
@@ -2040,7 +2009,7 @@
                                         <button
                                             type="submit"
                                             disabled={removingDeviceId !== null}
-                                            class="px-3 py-2 text-sm font-semibold text-red-600 bg-red-400/10 border border-red-400/20 rounded-lg hover:bg-red-400/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="px-3 py-2 text-sm font-medium text-[#B4473C] bg-[#B4473C]/5 border border-[#B4473C]/20 rounded-lg hover:bg-[#B4473C]/10 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:cursor-not-allowed disabled:opacity-50"
                                         >
                                             {removingDeviceId === device.id ? "Removing…" : "Remove"}
                                         </button>
@@ -2050,12 +2019,12 @@
                         </div>
                     {:else if !deviceTokensLoadFailed}
                         <div
-                            class="bg-white/50 rounded-xl p-8 border border-dashed border-resin-forest/10 text-center"
+                            class="bg-[#FDFBF7] rounded-xl p-8 border border-dashed border-[rgba(37,35,31,0.08)] text-center"
                         >
-                            <p class="text-lg text-resin-charcoal font-medium">
+                            <p class="text-base text-resin-charcoal font-medium">
                                 No devices connected
                             </p>
-                            <p class="text-sm text-resin-earth/60 mt-2">
+                            <p class="text-sm text-[#7B7266] mt-2">
                                 Download the iOS app or browser extension to
                                 sync focus sessions across devices.
                             </p>
@@ -2065,14 +2034,14 @@
             {:else if activeCategory === "hardened"}
                 <!-- Hardened Mode Content -->
                 <div
-                    class="flex-shrink-0 px-6 py-6 border-b border-resin-forest/5 bg-white/40 space-y-2"
+                    class="flex-shrink-0 px-6 py-6 border-b border-[rgba(37,35,31,0.08)] space-y-1"
                 >
                     <h2
-                        class="text-2xl font-serif font-bold text-resin-charcoal"
+                        class="text-2xl font-serif font-normal text-resin-charcoal"
                     >
-                        🔒 No Exit Focus Sessions
+                        No-exit focus sessions
                     </h2>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Lock Resin during focus to prevent uninstalling and switching apps
                     </p>
                 </div>
@@ -2080,33 +2049,33 @@
                 <div
                     class="overflow-y-auto flex-1 p-6 space-y-6 custom-scrollbar"
                 >
-                    <div class="bg-gradient-to-br from-resin-amber/10 to-resin-forest/5 rounded-xl p-6 border border-resin-forest/10 space-y-4">
+                    <div class="bg-[#FDFBF7] rounded-xl p-6 border border-[rgba(37,35,31,0.08)] space-y-4">
                         <div>
-                            <h3 class="font-semibold text-resin-charcoal mb-2">What is Hardened Mode?</h3>
-                            <p class="text-sm text-resin-earth/70 leading-relaxed">
-                                When you enable Hardened Mode and start a focus session, Resin becomes un-deletable. The delete button disappears from your home screen. This forces you to complete the session or wait for it to expire before you can remove the app.
+                            <h3 class="font-medium text-resin-charcoal mb-2">What hardened mode does</h3>
+                            <p class="text-sm text-[#7B7266] leading-relaxed">
+                                When you enable hardened mode and start a focus session, Resin becomes un-deletable. The delete button disappears from your home screen. This forces you to complete the session or wait for it to expire before you can remove the app.
                             </p>
                         </div>
-                        <div class="pt-2 border-t border-resin-forest/10">
-                            <p class="text-xs text-resin-earth/60 font-medium">💡 This feature uses Apple's Family Controls framework — the same technology as parental controls.</p>
+                        <div class="pt-2 border-t border-[rgba(37,35,31,0.08)]">
+                            <p class="text-xs text-[#7B7266] flex items-start gap-2"><Info size={16} strokeWidth={1.5} class="shrink-0" />This uses Apple's Family Controls framework, the same technology as parental controls.</p>
                         </div>
                     </div>
 
                     {#if profileSettingsLoadFailed}
-                        <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
-                            Hardened Mode status could not be loaded. Reload before enabling or unlocking it.
+                        <p class="rounded-lg border border-resin-amber/30 bg-resin-amber/10 p-3 text-sm text-[#9A5F2B]" role="alert">
+                            Hardened mode status could not be loaded. Reload before enabling or unlocking it.
                         </p>
                     {:else}
                     <div class="space-y-3">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="font-semibold text-resin-charcoal">
-                                    {profile?.hardened_mode_enabled ? '✓ Enabled' : 'Disabled'}
+                                <p class="font-medium text-resin-charcoal">
+                                    {profile?.hardened_mode_enabled ? 'Enabled' : 'Disabled'}
                                 </p>
-                                <p class="text-sm text-resin-earth/60">
+                                <p class="text-sm text-[#7B7266]">
                                     {profile?.hardened_mode_enabled
                                         ? 'Your next focus session will activate hardened mode'
-                                        : 'Click below to enable hardened mode'}
+                                        : 'Off. Enable it below to use it in your next session'}
                                 </p>
                             </div>
                             {#if profile?.hardened_mode_enabled}
@@ -2116,9 +2085,9 @@
                                         hardenedModeError = "";
                                         showEmergencyUnlock = true;
                                     }}
-                                    class="px-4 py-2 text-sm font-semibold text-red-600 bg-red-400/10 border border-red-400/20 rounded-lg hover:bg-red-400/20 transition-all"
+                                    class="px-4 py-2 text-sm font-medium text-[#B4473C] bg-[#B4473C]/5 border border-[#B4473C]/20 rounded-lg hover:bg-[#B4473C]/10 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                 >
-                                    🚨 Emergency Unlock
+                                    Emergency unlock
                                 </button>
                             {:else}
                                 <button
@@ -2127,18 +2096,18 @@
                                         hardenedModeError = "";
                                         showHardenedModal = true;
                                     }}
-                                    class="px-4 py-2 text-sm font-semibold text-white bg-resin-forest hover:bg-resin-forest/90 rounded-lg transition-all"
+                                    class="px-4 py-2 text-sm font-medium text-white bg-resin-forest hover:bg-resin-forest/90 rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                 >
-                                    Enable Hardened Mode
+                                    Enable hardened mode
                                 </button>
                             {/if}
                         </div>
                     </div>
                     {/if}
 
-                    <div class="bg-white/50 rounded-xl p-4 border border-resin-forest/5 space-y-3">
-                        <h4 class="font-semibold text-resin-charcoal text-sm">How it works:</h4>
-                        <ol class="text-sm text-resin-earth/70 space-y-2 list-decimal list-inside">
+                    <div class="bg-[#FDFBF7] rounded-xl p-4 border border-[rgba(37,35,31,0.08)] space-y-3">
+                        <h4 class="font-medium text-resin-charcoal text-sm">How it works</h4>
+                        <ol class="text-sm text-[#7B7266] space-y-2 list-decimal list-inside">
                             <li>Enable hardened mode on this page</li>
                             <li>Start a focus session on your iOS app</li>
                             <li>Resin becomes un-deletable during the session</li>
@@ -2146,10 +2115,10 @@
                         </ol>
                     </div>
 
-                    <div class="bg-amber-50 rounded-xl p-4 border border-amber-200/50 space-y-2">
-                        <p class="text-xs font-semibold text-amber-900">⚠️ Important:</p>
-                        <p class="text-xs text-amber-800">
-                            If Resin crashes while hardened mode is active, use Emergency Unlock here, then open the iOS app so it can refresh device-level protection. You are not trapped.
+                    <div class="bg-resin-amber/10 rounded-xl p-4 border border-resin-amber/30 space-y-2">
+                        <p class="text-xs font-medium text-[#9A5F2B] flex items-center gap-2"><TriangleAlert size={16} strokeWidth={1.5} />Important</p>
+                        <p class="text-xs text-[#9A5F2B]">
+                            If Resin crashes while hardened mode is active, use emergency unlock here, then open the iOS app so it can refresh device-level protection. You are not trapped.
                         </p>
                     </div>
                 </div>
@@ -2159,36 +2128,36 @@
 
     <!-- Hardened Mode Confirmation Modal -->
     {#if showHardenedModal}
-        <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" transition:fade>
-            <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 overflow-hidden">
-                <div class="bg-gradient-to-r from-resin-forest to-resin-amber p-6">
-                    <h2 class="text-2xl font-bold text-white">🔒 Enable Hardened Mode?</h2>
+        <div class="fixed inset-0 bg-[#25231F]/40 flex items-center justify-center z-50" transition:fade={{ duration: 180 }}>
+            <div class="bg-[#FDFBF7] rounded-2xl border border-[rgba(37,35,31,0.08)] shadow-[0_8px_24px_rgba(0,0,0,0.06)] max-w-md w-full mx-4 overflow-hidden">
+                <div class="px-6 pt-6">
+                    <h2 class="text-2xl font-serif font-normal text-resin-charcoal">Enable hardened mode?</h2>
                 </div>
                 <div class="p-6 space-y-4">
                     <p class="text-resin-charcoal">
-                        Once you enable this, your next focus session will make Resin <strong>un-deletable</strong>. You won't be able to remove the app until the session ends.
+                        Once you enable this, your next focus session will make Resin <strong class="font-medium">un-deletable</strong>. You won't be able to remove the app until the session ends.
                     </p>
-                    <div class="bg-amber-50 p-4 rounded-lg space-y-2 text-sm">
-                        <p class="font-semibold text-amber-900">This means:</p>
-                        <ul class="list-disc list-inside text-amber-800 space-y-1">
+                    <div class="bg-resin-amber/10 p-4 rounded-lg space-y-2 text-sm">
+                        <p class="font-medium text-[#9A5F2B]">This means:</p>
+                        <ul class="list-disc list-inside text-[#9A5F2B] space-y-1">
                             <li>Delete button will be hidden</li>
                             <li>Can't uninstall during your focus session</li>
                             <li>Forces full commitment to the session</li>
                         </ul>
                     </div>
                     {#if hardenedModeError}
-                        <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+                        <p class="rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]" role="alert">
                             {hardenedModeError}
                         </p>
                     {/if}
                     {#if !hardenedConfirmed}
-                        <p class="text-sm text-resin-earth/60">
-                            Click the button below twice to confirm:
+                        <p class="text-sm text-[#7B7266]">
+                            Confirm twice to continue
                         </p>
                         <button
                             type="button"
                             onclick={() => hardenedConfirmed = true}
-                            class="w-full px-4 py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-all"
+                            class="w-full h-10 px-4 bg-resin-amber hover:bg-resin-amber/90 text-resin-charcoal font-medium rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
                             I understand, continue
                         </button>
@@ -2205,7 +2174,7 @@
                                     if (result.type === 'success' && result.data?.success === true) {
                                         showHardenedModal = false;
                                         hardenedConfirmed = false;
-                                        successMessage = 'Hardened mode enabled!';
+                                        successMessage = 'Hardened mode enabled';
                                         setTimeout(() => successMessage = '', 3000);
                                     } else {
                                         hardenedModeError = result.type === 'failure' && typeof result.data?.error === 'string'
@@ -2219,9 +2188,9 @@
                             <button
                                 type="submit"
                                 disabled={hardenedModeSaving}
-                                class="w-full px-4 py-3 bg-resin-forest hover:bg-resin-forest/90 text-white font-semibold rounded-lg transition-all"
+                                class="w-full h-10 px-4 bg-resin-forest hover:bg-resin-forest/90 text-white font-medium rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                             >
-                                {hardenedModeSaving ? 'Enabling…' : '✓ Enable Hardened Mode'}
+                                {hardenedModeSaving ? 'Enabling…' : 'Enable hardened mode'}
                             </button>
                             <button
                                 type="button"
@@ -2231,7 +2200,7 @@
                                     hardenedConfirmed = false;
                                 }}
                                 disabled={hardenedModeSaving}
-                                class="w-full px-4 py-3 bg-resin-earth/10 hover:bg-resin-earth/20 text-resin-charcoal font-semibold rounded-lg transition-all"
+                                class="w-full h-10 px-4 bg-resin-earth/10 hover:bg-resin-earth/20 text-resin-charcoal font-medium rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                             >
                                 Cancel
                             </button>
@@ -2244,20 +2213,20 @@
 
     <!-- Emergency Unlock Modal -->
     {#if showEmergencyUnlock}
-        <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" transition:fade>
-            <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 overflow-hidden">
-                <div class="bg-gradient-to-r from-red-600 to-red-700 p-6">
-                    <h2 class="text-2xl font-bold text-white">🚨 Emergency Unlock</h2>
+        <div class="fixed inset-0 bg-[#25231F]/40 flex items-center justify-center z-50" transition:fade={{ duration: 180 }}>
+            <div class="bg-[#FDFBF7] rounded-2xl border border-[rgba(37,35,31,0.08)] shadow-[0_8px_24px_rgba(0,0,0,0.06)] max-w-md w-full mx-4 overflow-hidden">
+                <div class="px-6 pt-6">
+                    <h2 class="text-2xl font-serif font-normal text-resin-charcoal">Emergency unlock</h2>
                 </div>
                 <div class="p-6 space-y-4">
                     <p class="text-resin-charcoal">
                         This disables hardened mode in your account. If iOS still shows protection, open Resin once so the app can refresh the device state.
                     </p>
-                    <p class="text-sm text-resin-earth/60">
+                    <p class="text-sm text-[#7B7266]">
                         Use this if Resin crashed, the plan changed, or you simply can’t do this right now.
                     </p>
                     {#if hardenedModeError}
-                        <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
+                        <p class="rounded-lg border border-[#B4473C]/20 bg-[#B4473C]/5 p-3 text-sm text-[#B4473C]" role="alert">
                             {hardenedModeError}
                         </p>
                     {/if}
@@ -2287,7 +2256,7 @@
                         <button
                             type="submit"
                             disabled={hardenedModeSaving}
-                            class="w-full px-4 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-all"
+                            class="w-full h-10 px-4 bg-[#B4473C] hover:bg-[#9C3B31] text-white font-medium rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
                             {hardenedModeSaving ? 'Unlocking…' : 'Unlock Now'}
                         </button>
@@ -2298,7 +2267,7 @@
                                 showEmergencyUnlock = false;
                             }}
                             disabled={hardenedModeSaving}
-                            class="w-full px-4 py-3 bg-resin-earth/10 hover:bg-resin-earth/20 text-resin-charcoal font-semibold rounded-lg transition-all"
+                            class="w-full h-10 px-4 bg-resin-earth/10 hover:bg-resin-earth/20 text-resin-charcoal font-medium rounded-lg transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
                             Cancel
                         </button>

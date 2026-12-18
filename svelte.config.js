@@ -6,7 +6,7 @@ const config = {
 		adapter: adapter({
 			// Allows local builds even when the dev machine is on an unsupported Node version.
 			// Vercel Serverless Functions support nodejs18.x/nodejs20.x/etc.
-			runtime: 'nodejs20.x'
+			runtime: 'nodejs24.x'
 		}),
 		alias: {
 			'@resin/contracts': './src/lib/contracts/index.ts',
